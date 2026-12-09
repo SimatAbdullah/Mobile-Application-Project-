@@ -1,5 +1,6 @@
 package com.example.loopit.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,10 +40,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.loopit.data.local.LoopitDatabase
+import com.example.loopit.data.repository.RewardsRepositoryImpl
+import com.example.loopit.data.repository.UserRepositoryImpl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class ProfileUiState(
     val fullName: String = "",
@@ -67,8 +75,8 @@ private fun buildInitials(fullName: String): String {
 
 @Composable
 fun ProfileRoute(
+    userId: String?,
     modifier: Modifier = Modifier,
-    uiState: ProfileUiState = ProfileUiState(),
     onHomeTabClick: () -> Unit = {},
     onMapTabClick: () -> Unit = {},
     onRewardsTabClick: () -> Unit = {},
@@ -80,6 +88,32 @@ fun ProfileRoute(
     onAccountSettingsClick: () -> Unit = {},
     onConfirmLogoutClick: () -> Unit = {}
 ) {
+    val context: Context = LocalContext.current
+    val db = remember(context) { LoopitDatabase.getDatabase(context) }
+    val userRepository = remember(db) { UserRepositoryImpl(db.userDao()) }
+    val rewardsRepository = remember(db) { RewardsRepositoryImpl(db) }
+
+    var uiState by remember(userId) { mutableStateOf(ProfileUiState()) }
+
+    LaunchedEffect(userId) {
+        if (userId.isNullOrBlank()) {
+            uiState = ProfileUiState()
+            return@LaunchedEffect
+        }
+
+        val loadedState = withContext(Dispatchers.IO) {
+            val user = userRepository.getUserById(userId)
+            val rewards = rewardsRepository.getRewards(userId)
+            ProfileUiState(
+                fullName = user?.fullName.orEmpty(),
+                email = user?.email.orEmpty(),
+                recycledDevicesCount = rewards.recycledDevicesCount,
+                pointsCount = rewards.totalPoints
+            )
+        }
+        uiState = loadedState
+    }
+
     ProfileScreen(
         uiState = uiState,
         onHomeTabClick = onHomeTabClick,
@@ -481,12 +515,22 @@ private fun ProfileBottomTabItem(
 @Preview(showBackground = true)
 @Composable
 fun ProfileScreenPreview() {
-    ProfileRoute(
+    ProfileScreen(
         uiState = ProfileUiState(
             fullName = "User",
             email = "",
             recycledDevicesCount = 0,
             pointsCount = 0
-        )
+        ),
+        onHomeTabClick = {},
+        onMapTabClick = {},
+        onRewardsTabClick = {},
+        onRecyclingHistoryClick = {},
+        onYourImpactClick = {},
+        onRewardsClick = {},
+        onEditProfileClick = {},
+        onNotificationsClick = {},
+        onAccountSettingsClick = {},
+        onConfirmLogoutClick = {}
     )
 }

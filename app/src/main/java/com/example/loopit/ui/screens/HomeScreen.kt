@@ -1,5 +1,6 @@
 package com.example.loopit.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +28,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +47,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.loopit.data.local.LoopitDatabase
+import com.example.loopit.data.repository.RewardsRepositoryImpl
+import com.example.loopit.data.repository.UserRepositoryImpl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class HomeUiState(
     val userName: String = "",
@@ -63,8 +75,8 @@ private val BackgroundGray = Color(0xFFFAFAFC)
 
 @Composable
 fun HomeRoute(
+    userId: String?,
     modifier: Modifier = Modifier,
-    uiState: HomeUiState = HomeUiState(),
     onNotificationsClick: () -> Unit = {},
     onIdentifyDeviceClick: () -> Unit = {},
     onFindCollectionPointsClick: () -> Unit = {},
@@ -75,6 +87,31 @@ fun HomeRoute(
     onRewardsTabClick: () -> Unit = {},
     onProfileTabClick: () -> Unit = {}
 ) {
+    val context: Context = LocalContext.current
+    val db = remember(context) { LoopitDatabase.getDatabase(context) }
+    val userRepository = remember(db) { UserRepositoryImpl(db.userDao()) }
+    val rewardsRepository = remember(db) { RewardsRepositoryImpl(db) }
+
+    var uiState by remember(userId) { mutableStateOf(HomeUiState()) }
+
+    LaunchedEffect(userId) {
+        if (userId.isNullOrBlank()) {
+            uiState = HomeUiState()
+            return@LaunchedEffect
+        }
+
+        val loadedState = withContext(Dispatchers.IO) {
+            val user = userRepository.getUserById(userId)
+            val rewards = rewardsRepository.getRewards(userId)
+            HomeUiState(
+                userName = user?.fullName.orEmpty(),
+                recycledDevicesCount = rewards.recycledDevicesCount,
+                pointsEarned = rewards.totalPoints
+            )
+        }
+        uiState = loadedState
+    }
+
     HomeScreen(
         uiState = uiState,
         onNotificationsClick = onNotificationsClick,
@@ -104,7 +141,8 @@ fun HomeScreen(
     onProfileTabClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val greetingText = if (uiState.userName.isBlank()) "Hi" else "Hi, ${uiState.userName}"
+    val cleanName = uiState.userName.trim()
+    val greetingText = if (cleanName.isEmpty()) "Hi" else "Hi, $cleanName"
 
     Scaffold(
         containerColor = BackgroundGray,

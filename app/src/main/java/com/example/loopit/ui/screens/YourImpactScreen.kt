@@ -1,5 +1,6 @@
 package com.example.loopit.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,15 +23,27 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.loopit.data.local.LoopitDatabase
+import com.example.loopit.data.repository.RewardsRepositoryImpl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
 
 data class MonthlyActivityStat(
     val month: String,
@@ -46,20 +59,24 @@ data class RecycledCategoryStat(
 data class YourImpactUiState(
     val devicesRecycled: Int = 0,
     val pointsEarned: Int = 0,
-    val monthlyActivity: List<MonthlyActivityStat> = listOf(
-        MonthlyActivityStat("May", 0),
-        MonthlyActivityStat("Jun", 0),
-        MonthlyActivityStat("Jul", 0),
-        MonthlyActivityStat("Aug", 0),
-        MonthlyActivityStat("Sep", 0),
-        MonthlyActivityStat("Oct", 0)
-    ),
-    val recycledCategories: List<RecycledCategoryStat> = listOf(
-        RecycledCategoryStat("SP", "Smartphone", 0),
-        RecycledCategoryStat("CH", "Charger", 0),
-        RecycledCategoryStat("LP", "Laptop", 0),
-        RecycledCategoryStat("AC", "Accessories", 0)
-    )
+    val monthlyActivity: List<MonthlyActivityStat> = defaultMonthlyActivity(),
+    val recycledCategories: List<RecycledCategoryStat> = defaultRecycledCategories()
+)
+
+private fun defaultMonthlyActivity(): List<MonthlyActivityStat> = listOf(
+    MonthlyActivityStat("May", 0),
+    MonthlyActivityStat("Jun", 0),
+    MonthlyActivityStat("Jul", 0),
+    MonthlyActivityStat("Aug", 0),
+    MonthlyActivityStat("Sep", 0),
+    MonthlyActivityStat("Oct", 0)
+)
+
+private fun defaultRecycledCategories(): List<RecycledCategoryStat> = listOf(
+    RecycledCategoryStat("SP", "Smartphone", 0),
+    RecycledCategoryStat("CH", "Charger", 0),
+    RecycledCategoryStat("LP", "Laptop", 0),
+    RecycledCategoryStat("AC", "Accessories", 0)
 )
 
 private val PurplePrimary = Color(0xFF6B3CE9)
@@ -71,10 +88,92 @@ private val BackgroundGray = Color(0xFFFAFAFC)
 
 @Composable
 fun YourImpactRoute(
-    uiState: YourImpactUiState = YourImpactUiState(),
-    onBackClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    userId: String?,
+    modifier: Modifier = Modifier,
+    onBackClick: () -> Unit = {}
 ) {
+    val context: Context = LocalContext.current
+    val db = remember(context) { LoopitDatabase.getDatabase(context) }
+    val rewardsRepository = remember(db) { RewardsRepositoryImpl(db) }
+    val recyclingRecordDao = remember(db) { db.recyclingRecordDao() }
+    val deviceDao = remember(db) { db.deviceDao() }
+
+    var uiState by remember(userId) { mutableStateOf(YourImpactUiState()) }
+
+    LaunchedEffect(userId) {
+        if (userId.isNullOrBlank()) {
+            uiState = YourImpactUiState()
+            return@LaunchedEffect
+        }
+
+        val loadedState = withContext(Dispatchers.IO) {
+            val rewards = rewardsRepository.getRewards(userId)
+            val records = recyclingRecordDao.getByUser(userId)
+            val devicesById = deviceDao.getAll().associateBy { it.id }
+
+            val monthOrder = listOf("May", "Jun", "Jul", "Aug", "Sep", "Oct")
+            val monthCounts = mutableMapOf<String, Int>().apply {
+                monthOrder.forEach { put(it, 0) }
+            }
+
+            val categoryCounts = mutableMapOf(
+                "Smartphone" to 0,
+                "Charger" to 0,
+                "Laptop" to 0,
+                "Accessories" to 0
+            )
+
+            val calendar = Calendar.getInstance()
+            records.forEach { record ->
+                calendar.timeInMillis = record.recycledAt
+                val monthName = calendar.getDisplayName(
+                    Calendar.MONTH,
+                    Calendar.SHORT,
+                    Locale.ENGLISH
+                ).orEmpty()
+
+                if (monthName in monthCounts) {
+                    monthCounts[monthName] = (monthCounts[monthName] ?: 0) + 1
+                }
+
+                val deviceName = devicesById[record.deviceId]?.name.orEmpty().lowercase(Locale.ROOT)
+                when {
+                    "phone" in deviceName || "mobile" in deviceName || "smart" in deviceName -> {
+                        categoryCounts["Smartphone"] = (categoryCounts["Smartphone"] ?: 0) + 1
+                    }
+                    "charge" in deviceName || "cable" in deviceName || "adapter" in deviceName -> {
+                        categoryCounts["Charger"] = (categoryCounts["Charger"] ?: 0) + 1
+                    }
+                    "laptop" in deviceName || "notebook" in deviceName || "mac" in deviceName -> {
+                        categoryCounts["Laptop"] = (categoryCounts["Laptop"] ?: 0) + 1
+                    }
+                    else -> {
+                        categoryCounts["Accessories"] = (categoryCounts["Accessories"] ?: 0) + 1
+                    }
+                }
+            }
+
+            YourImpactUiState(
+                devicesRecycled = rewards.recycledDevicesCount,
+                pointsEarned = rewards.totalPoints,
+                monthlyActivity = monthOrder.map { month ->
+                    MonthlyActivityStat(
+                        month = month,
+                        count = monthCounts[month] ?: 0
+                    )
+                },
+                recycledCategories = listOf(
+                    RecycledCategoryStat("SP", "Smartphone", categoryCounts["Smartphone"] ?: 0),
+                    RecycledCategoryStat("CH", "Charger", categoryCounts["Charger"] ?: 0),
+                    RecycledCategoryStat("LP", "Laptop", categoryCounts["Laptop"] ?: 0),
+                    RecycledCategoryStat("AC", "Accessories", categoryCounts["Accessories"] ?: 0)
+                )
+            )
+        }
+
+        uiState = loadedState
+    }
+
     YourImpactScreen(
         uiState = uiState,
         onBackClick = onBackClick,
@@ -103,7 +202,6 @@ fun YourImpactScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // الشريط العلوي
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -125,7 +223,6 @@ fun YourImpactScreen(
                 )
             }
 
-            // بطاقتا الإحصائيات السريعة
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -142,7 +239,6 @@ fun YourImpactScreen(
                 )
             }
 
-            // بطاقة Recycling Activity
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -220,7 +316,6 @@ fun YourImpactScreen(
                 }
             }
 
-            // بطاقة Recycled Categories
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -306,7 +401,6 @@ fun YourImpactScreen(
                 }
             }
 
-            // بطاقة Your Environmental Impact السفلية
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),

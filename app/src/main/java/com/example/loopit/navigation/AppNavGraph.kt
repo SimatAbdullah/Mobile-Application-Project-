@@ -2,47 +2,40 @@ package com.example.loopit.navigation
 
 import android.net.Uri
 import android.widget.Toast
-import com.example.loopit.R
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.loopit.ui.screens.HomeRoute
-import com.example.loopit.ui.screens.LoginRoute
-import com.example.loopit.ui.screens.CreateAccountRoute
-import com.example.loopit.ui.screens.ForgotPasswordRoute
-import com.example.loopit.ui.screens.ProfileRoute
-import com.example.loopit.ui.screens.EditProfileRoute
-import com.example.loopit.ui.screens.YourImpactRoute
-import com.example.loopit.ui.screens.IdentifyDeviceScreen
-import com.example.loopit.ui.screens.DisposalGuidanceRoute
-import com.example.loopit.ui.screens.PreDisposalChecklistRoute
-import com.example.loopit.ui.screens.NotificationsScreen
+import com.example.loopit.R
 import com.example.loopit.ui.screens.AccountSettingsScreen
 import com.example.loopit.ui.screens.CollectionMapScreen
 import com.example.loopit.ui.screens.CollectionPointDetailsScreen
-import com.example.loopit.ui.screens.RewardsRoute
-
-// Miad's recycling screens
+import com.example.loopit.ui.screens.CreateAccountRoute
+import com.example.loopit.ui.screens.DisposalGuidanceRoute
+import com.example.loopit.ui.screens.EditProfileRoute
+import com.example.loopit.ui.screens.ForgotPasswordRoute
+import com.example.loopit.ui.screens.HomeRoute
+import com.example.loopit.ui.screens.IdentifyDeviceScreen
+import com.example.loopit.ui.screens.LoginRoute
+import com.example.loopit.ui.screens.NotificationsScreen
+import com.example.loopit.ui.screens.PreDisposalChecklistRoute
+import com.example.loopit.ui.screens.ProfileRoute
 import com.example.loopit.ui.screens.RecordRecyclingScreen
+import com.example.loopit.ui.screens.RecordRecyclingUiState
 import com.example.loopit.ui.screens.RecyclingConfirmationScreen
 import com.example.loopit.ui.screens.RecyclingConfirmationUiState
 import com.example.loopit.ui.screens.RecyclingHistoryScreen
-
+import com.example.loopit.ui.screens.RewardsRoute
+import com.example.loopit.ui.screens.YourImpactRoute
 import com.example.loopit.ui.viewmodel.CollectionPointViewModel
 import com.example.loopit.ui.viewmodel.CollectionPointViewModelFactory
-
-// State management for storing and preserving the selected device
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-
-// Provide the selected device and collection point to the recycling screen
-import com.example.loopit.ui.screens.RecordRecyclingUiState
 import com.example.loopit.ui.viewmodel.DisposalViewModel
 import com.example.loopit.ui.viewmodel.DisposalViewModelFactory
 
@@ -231,6 +224,7 @@ fun AppNavGraph() {
         // 4. Home - Reem
         composable(Routes.HOME) {
             HomeRoute(
+                userId = currentUserId,
                 onNotificationsClick = {
                     navController.navigate(Routes.NOTIFICATIONS)
                 },
@@ -266,6 +260,7 @@ fun AppNavGraph() {
         // 5. Profile - Reem
         composable(Routes.PROFILE) {
             ProfileRoute(
+                userId = currentUserId,
                 onHomeTabClick = {
                     openTab(Routes.HOME)
                 },
@@ -317,6 +312,7 @@ fun AppNavGraph() {
         // 7. Statistics - Reem
         composable(Routes.YOUR_IMPACT) {
             YourImpactRoute(
+                userId = currentUserId,
                 onBackClick = {
                     navController.popBackStack()
                 }
@@ -372,7 +368,7 @@ fun AppNavGraph() {
             )
         }
 
-// 11. Collection Points Map - Salam
+        // 11. Collection Points Map - Salam
         composable(Routes.COLLECTION_POINTS) {
             CollectionMapScreen(
                 viewModel = collectionViewModel,
@@ -441,7 +437,7 @@ fun AppNavGraph() {
                             recyclingDeviceName = device.name
                             recyclingPointName = point.name
 
-// Store only the devices accepted by this collection point
+                            // Store only the devices accepted by this collection point
                             recyclingDeviceOptions = ArrayList(
                                 point.acceptedDevices.map { it.name }
                             )
