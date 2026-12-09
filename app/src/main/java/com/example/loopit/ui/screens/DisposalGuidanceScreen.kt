@@ -31,13 +31,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.loopit.ui.viewmodel.DisposalUiState
+import com.example.loopit.ui.viewmodel.DisposalViewModel
 import com.example.loopit.ui.viewmodel.GuidanceStepUiModel
 
 private val LoopitPrimary = Color(0xFF504DCC)
@@ -46,6 +52,28 @@ private val LoopitSurfaceCard = Color(0xFFF8F9FC)
 private val LoopitTextPrimary = Color(0xFF1A1C24)
 private val LoopitTextSecondary = Color(0xFF5E6375)
 
+// Connect the guidance screen to the shared ViewModel
+@Composable
+fun DisposalGuidanceRoute(
+    deviceIdentifier: String?,
+    viewModel: DisposalViewModel,
+    onBackClick: () -> Unit,
+    onStartChecklistClick: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(deviceIdentifier, viewModel) {
+        viewModel.loadDeviceGuidance(deviceIdentifier)
+    }
+
+    DisposalGuidanceScreen(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onStartChecklistClick = onStartChecklistClick
+    )
+}
+
+// Stateless disposal guidance UI
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DisposalGuidanceScreen(
@@ -61,7 +89,7 @@ fun DisposalGuidanceScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Disposal Guidance",
+                        text = stringResource(R.string.disposal_guidance_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = LoopitTextPrimary
@@ -70,7 +98,7 @@ fun DisposalGuidanceScreen(
                 navigationIcon = {
                     TextButton(onClick = onBackClick) {
                         Text(
-                            text = "← Back",
+                            text = stringResource(R.string.dalia_back),
                             color = LoopitPrimary,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -89,11 +117,16 @@ fun DisposalGuidanceScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = 12.dp
+                        )
                 ) {
                     Button(
                         onClick = onStartChecklistClick,
-                        enabled = !uiState.isLoading,
+                        enabled = !uiState.isLoading &&
+                                uiState.guidanceSteps.isNotEmpty() &&
+                                uiState.checklistItems.isNotEmpty(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
@@ -104,7 +137,7 @@ fun DisposalGuidanceScreen(
                         )
                     ) {
                         Text(
-                            text = "Start Pre-Disposal Checklist",
+                            text = stringResource(R.string.disposal_start_checklist),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -113,23 +146,31 @@ fun DisposalGuidanceScreen(
             }
         }
     ) { innerPadding ->
+
         if (uiState.isLoading) {
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = LoopitPrimary)
+                CircularProgressIndicator(
+                    color = LoopitPrimary
+                )
             }
+
         } else {
+
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
             ) {
+
                 item {
                     DeviceBannerCard(
                         deviceName = uiState.deviceName,
@@ -138,6 +179,7 @@ fun DisposalGuidanceScreen(
                 }
 
                 if (!uiState.errorMessage.isNullOrBlank()) {
+
                     item {
                         Card(
                             shape = RoundedCornerShape(12.dp),
@@ -157,7 +199,7 @@ fun DisposalGuidanceScreen(
 
                 item {
                     Text(
-                        text = "Safe Disposal Steps",
+                        text = stringResource(R.string.disposal_safe_steps),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = LoopitTextPrimary,
@@ -170,7 +212,9 @@ fun DisposalGuidanceScreen(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
+                    )
                 }
             }
         }
@@ -185,7 +229,9 @@ private fun DeviceBannerCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = LoopitPrimarySoft)
+        colors = CardDefaults.cardColors(
+            containerColor = LoopitPrimarySoft
+        )
     ) {
         Column(
             modifier = Modifier
@@ -193,24 +239,30 @@ private fun DeviceBannerCard(
                 .padding(16.dp)
         ) {
             Text(
-                text = "SELECTED DEVICE",
+                text = stringResource(R.string.disposal_selected_device),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = LoopitPrimary
             )
+
             Spacer(modifier = Modifier.height(4.dp))
+
             Text(
                 text = deviceName,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = LoopitTextPrimary
             )
+
             Spacer(modifier = Modifier.height(4.dp))
+
             Text(
-                text = if (pointValue != null && pointValue > 0) {
-                    "Follow these safety steps before recycling • Up to $pointValue pts"
+                text = if (
+                    pointValue != null && pointValue > 0
+                ) {
+                    stringResource(R.string.disposal_points_description, pointValue)
                 } else {
-                    "Follow these safety steps before bringing your device to a collection point."
+                    stringResource(R.string.disposal_general_description)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = LoopitTextSecondary
@@ -226,7 +278,9 @@ private fun GuidanceStepCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = LoopitSurfaceCard)
+        colors = CardDefaults.cardColors(
+            containerColor = LoopitSurfaceCard
+        )
     ) {
         Row(
             modifier = Modifier
@@ -234,10 +288,14 @@ private fun GuidanceStepCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.Top
         ) {
+
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(LoopitPrimary, CircleShape),
+                    .background(
+                        LoopitPrimary,
+                        CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -247,15 +305,21 @@ private fun GuidanceStepCard(
                     color = Color.White
                 )
             }
+
             Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = step.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = LoopitTextPrimary
                 )
+
                 Spacer(modifier = Modifier.height(4.dp))
+
                 Text(
                     text = step.description,
                     style = MaterialTheme.typography.bodyMedium,
@@ -283,6 +347,14 @@ private fun DisposalGuidanceScreenPreview() {
                     title = "Battery safety",
                     description = "Do not puncture, heat, or crush the battery.",
                     badgeText = "2"
+                )
+            ),
+            checklistItems = listOf(
+                com.example.loopit.ui.viewmodel.ChecklistItemUiModel(
+                    id = 1,
+                    title = "Back up personal data",
+                    subtitle = "Save your personal files.",
+                    isChecked = false
                 )
             )
         )

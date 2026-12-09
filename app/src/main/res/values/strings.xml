@@ -47,4 +47,70 @@
     <string name="auth_error_login">Unable to log in. Please try again.</string>
     <string name="auth_error_empty_email">Please enter your email.</string>
 
+    <!-- Dalia - Shared UI -->
+    <string name="dalia_back">← Back</string>
+    <string name="dalia_cancel">Cancel</string>
+    <string name="dalia_save">Save</string>
+
+    <!-- Edit Profile Screen -->
+    <string name="edit_profile_title">Edit Profile</string>
+    <string name="edit_profile_full_name">Full Name</string>
+    <string name="edit_profile_email">Email</string>
+
+    <!-- Edit Profile Validation and Status Messages -->
+    <string name="edit_profile_login_required">Please log in to edit your profile.</string>
+    <string name="edit_profile_user_not_found">User account was not found.</string>
+    <string name="edit_profile_load_error">Unable to load profile data.</string>
+    <string name="edit_profile_invalid_name">Full name must be at least 2 characters.</string>
+    <string name="edit_profile_invalid_email">Please enter a valid email address.</string>
+    <string name="edit_profile_save_success">Profile updated successfully.</string>
+    <string name="edit_profile_save_error">Unable to save profile. Please try again.</string>
+
+    <!-- Disposal Guidance Screen -->
+    <string name="disposal_guidance_title">Disposal Guidance</string>
+    <string name="disposal_start_checklist">Start Pre-Disposal Checklist</string>
+    <string name="disposal_safe_steps">Safe Disposal Steps</string>
+    <string name="disposal_selected_device">SELECTED DEVICE</string>
+    <string name="disposal_points_description">Follow these safety steps before recycling • Up to %1$d pts</string>
+    <string name="disposal_general_description">Follow these safety steps before bringing your device to a collection point.</string>
+
+    <!-- Disposal Guidance Messages -->
+    <string name="disposal_default_device">Smartphone</string>
+    <string name="disposal_step_number">Step %1$d</string>
+    <string name="disposal_device_guidance">%1$s Recycling Guidance</string>
+    <string name="disposal_load_error">Unable to load device guidance from database. Showing default steps.</string>
+
+    <!-- Standard Disposal Guidance -->
+    <string name="disposal_backup_title">Back up &amp; wipe personal data</string>
+    <string name="disposal_backup_description">Back up files, sign out of accounts, and factory reset if data is stored on %1$s.</string>
+
+    <string name="disposal_battery_title">Battery safety</string>
+    <string name="disposal_battery_description">Do not puncture, crush, or expose batteries to high heat or moisture.</string>
+
+    <string name="disposal_trash_title">No household trash</string>
+    <string name="disposal_trash_description">Never place e-waste in regular household bins due to hazardous materials.</string>
+
+    <string name="disposal_collection_title">Use a certified collection point</string>
+    <string name="disposal_collection_description">Drop off %1$s at an approved Loopit collection point.</string>
+
+    <!-- Pre-Disposal Checklist Screen -->
+    <string name="checklist_title">Pre-Disposal Checklist</string>
+    <string name="checklist_continue">Continue to Collection Points</string>
+    <string name="checklist_complete_instruction">Complete all %1$d items to enable Continue</string>
+    <string name="checklist_progress">%1$d%% (%2$d/%3$d)</string>
+    <string name="checklist_unavailable">Checklist is unavailable. Please return to Disposal Guidance.</string>
+
+    <!-- Checklist Items -->
+    <string name="checklist_backup_title">Data backed up &amp; accounts signed out</string>
+    <string name="checklist_backup_description">Personal files saved and cloud/local accounts removed from %1$s.</string>
+
+    <string name="checklist_reset_title">Factory reset completed (if applicable)</string>
+    <string name="checklist_reset_description">Sensitive information erased before handing over the device.</string>
+
+    <string name="checklist_accessories_title">Accessories &amp; cables separated</string>
+    <string name="checklist_accessories_description">Chargers, SIM trays, or removable parts kept safe or sorted.</string>
+
+    <string name="checklist_transport_title">Safe for transport to collection point</string>
+    <string name="checklist_transport_description">Device is ready for safe recycling drop-off.</string>
+
 </resources>
