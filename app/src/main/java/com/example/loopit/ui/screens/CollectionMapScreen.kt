@@ -48,6 +48,40 @@ import java.util.Locale
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.loopit.ui.viewmodel.CollectionMapUiState
 import com.example.loopit.domain.model.AcceptedDeviceModel
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.*
+import androidx.compose.material3.IconButton
+import org.maplibre.android.camera.CameraUpdateFactory
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.example.loopit.domain.model.UserCoordinates
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 
 private val PrimaryColor = Color(0xFF6B3CE9)
 private val MapBackground = Color(0xFFFAFAFC)
@@ -69,9 +103,101 @@ fun CollectionMapScreen(
 ) {
     val uiState by viewModel.mapUiState.collectAsStateWithLifecycle()
 
+    // Initialize the location provider
+    val context = LocalContext.current
+
+    val fusedLocationClient = remember(context) {
+        LocationServices.getFusedLocationProviderClient(context)
+    }
+
+    // Request the current user location
+    fun fetchUserLocation() {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted && !coarseGranted) return
+
+        val priority = if (fineGranted) {
+            Priority.PRIORITY_HIGH_ACCURACY
+        } else {
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        }
+
+        try {
+            fusedLocationClient.getCurrentLocation(
+                priority,
+                CancellationTokenSource().token
+            ).addOnSuccessListener { location ->
+                if (location != null) {
+                    viewModel.updateUserLocation(
+                        UserCoordinates(
+                            latitude = location.latitude,
+                            longitude = location.longitude
+                        )
+                    )
+                } else {
+                    viewModel.updateUserLocation(null)
+                }
+            }.addOnFailureListener {
+                viewModel.updateUserLocation(null)
+            }
+        } catch (e: SecurityException) {
+            viewModel.updateUserLocation(null)
+        }
+    }
+
+    // Handle the location permission result
+    val locationPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
+
+            val granted =
+                permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                        permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+            if (granted) {
+                fetchUserLocation()
+            } else {
+                viewModel.updateUserLocation(null)
+            }
+        }
+
+    // Request location when the screen opens
+    LaunchedEffect(Unit) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (fineGranted || coarseGranted) {
+            fetchUserLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
     CollectionMapContent(
         uiState = uiState,
         onSearchQueryChange = viewModel::updateSearchQuery,
+        onDeviceFilterChange = viewModel::updateDeviceFilter,
         onRetry = viewModel::loadCollectionPoints,
         onPointClick = onPointClick,
 
@@ -88,6 +214,7 @@ fun CollectionMapScreen(
 private fun CollectionMapContent(
     uiState: CollectionMapUiState,
     onSearchQueryChange: (String) -> Unit,
+    onDeviceFilterChange: (String?) -> Unit = {},
     onRetry: () -> Unit,
     onPointClick: (Int) -> Unit,
 
@@ -198,9 +325,62 @@ private fun CollectionMapContent(
                 )
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            CollectionMapPlaceholder()
+            // Display available device filters
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Show all collection points
+                item {
+                    FilterChip(
+                        selected = uiState.selectedDevice == null,
+                        onClick = {
+                            onDeviceFilterChange(null)
+                        },
+                        label = {
+                            Text("All Devices")
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryColor,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+
+                // Display device types from the database
+                items(uiState.availableDevices) { device ->
+                    FilterChip(
+                        selected = uiState.selectedDevice == device,
+                        onClick = {
+                            onDeviceFilterChange(
+                                if (uiState.selectedDevice == device) {
+                                    null
+                                } else {
+                                    device
+                                }
+                            )
+                        },
+                        label = {
+                            Text(device)
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PrimaryColor,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Display the interactive map using filtered collection points
+            InteractiveMap(
+                points = uiState.filteredPoints,
+                onPointClick = onPointClick,
+                userLocation = uiState.userLocation
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -284,34 +464,465 @@ private fun CollectionMapContent(
 }
 
 @Composable
-private fun CollectionMapPlaceholder() {
+fun InteractiveMap(
+    points: List<CollectionPointWithDistance>,
+    onPointClick: (Int) -> Unit,
+    focusOnSinglePoint: Boolean = false,
+    userLocation: UserCoordinates? = null
+) {
+    // Keep the Android Studio preview working
+    if (LocalInspectionMode.current) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .background(
+                    MapPurpleLight,
+                    RoundedCornerShape(16.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Interactive Map", color = PrimaryColor)
+        }
+        return
+    }
+
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    val currentPoints =
+        androidx.compose.runtime.rememberUpdatedState(points)
+
+    val currentOnPointClick =
+        androidx.compose.runtime.rememberUpdatedState(onPointClick)
+
+    val currentUserLocation =
+        androidx.compose.runtime.rememberUpdatedState(userLocation)
+
+    // Convert collection points into geographic features
+    fun createFeatures(
+        collectionPoints: List<CollectionPointWithDistance>
+    ): FeatureCollection {
+        val features = collectionPoints.map { point ->
+            Feature.fromGeometry(
+                Point.fromLngLat(
+                    point.longitude,
+                    point.latitude
+                )
+            ).apply {
+                addNumberProperty("pointId", point.id)
+                addStringProperty("name", point.name)
+            }
+        }
+
+        return FeatureCollection.fromFeatures(features)
+    }
+
+    // Convert the user location into a geographic feature
+    fun createUserLocationFeature(
+        location: UserCoordinates?
+    ): FeatureCollection {
+        val features = if (location != null) {
+            listOf(
+                Feature.fromGeometry(
+                    Point.fromLngLat(
+                        location.longitude,
+                        location.latitude
+                    )
+                )
+            )
+        } else {
+            emptyList()
+        }
+
+        return FeatureCollection.fromFeatures(features)
+    }
+
+    // Initialize MapLibre
+    val mapView = remember(context) {
+        MapLibre.getInstance(context)
+
+        MapView(context).apply {
+            onCreate(null)
+        }
+    }
+
+    // Manage the map lifecycle
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+
+        lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycle.removeObserver(observer)
+
+            if (lifecycle.currentState.isAtLeast(
+                    Lifecycle.State.RESUMED
+                )
+            ) {
+                mapView.onPause()
+            }
+
+            if (lifecycle.currentState.isAtLeast(
+                    Lifecycle.State.STARTED
+                )
+            ) {
+                mapView.onStop()
+            }
+
+            mapView.onDestroy()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(200.dp)
-            .background(
-                color = MapPurpleLight,
-                shape = RoundedCornerShape(16.dp)
-            ),
-        contentAlignment = Alignment.Center
+            .clip(RoundedCornerShape(16.dp))
     ) {
+        AndroidView(
+            factory = {
+                mapView.apply {
+                    getMapAsync { map ->
+
+                        // Load the geographic map
+                        map.setStyle(
+                            "https://tiles.openfreemap.org/styles/liberty"
+                        ) { style ->
+
+                            val selectedPoint =
+                                currentPoints.value.firstOrNull()
+
+                            // Set the initial camera position
+                            if (focusOnSinglePoint &&
+                                selectedPoint != null
+                            ) {
+                                map.cameraPosition =
+                                    CameraPosition.Builder()
+                                        .target(
+                                            LatLng(
+                                                selectedPoint.latitude,
+                                                selectedPoint.longitude
+                                            )
+                                        )
+                                        .zoom(15.0)
+                                        .build()
+                            } else {
+                                map.cameraPosition =
+                                    CameraPosition.Builder()
+                                        .target(
+                                            LatLng(26.3200, 50.1200)
+                                        )
+                                        .zoom(9.5)
+                                        .build()
+                            }
+
+                            // Collection points source
+                            style.addSource(
+                                GeoJsonSource(
+                                    "collection-points-source",
+                                    createFeatures(
+                                        currentPoints.value
+                                    )
+                                )
+                            )
+
+                            // Display collection points as purple circles
+                            style.addLayer(
+                                CircleLayer(
+                                    "collection-points-layer",
+                                    "collection-points-source"
+                                ).withProperties(
+                                    circleRadius(9f),
+                                    circleColor("#6B3CE9"),
+                                    circleStrokeColor("#FFFFFF"),
+                                    circleStrokeWidth(2.5f),
+                                    circleOpacity(1f)
+                                )
+                            )
+
+                            // User location source
+                            style.addSource(
+                                GeoJsonSource(
+                                    "user-location-source",
+                                    createUserLocationFeature(
+                                        currentUserLocation.value
+                                    )
+                                )
+                            )
+
+                            // Decorative blue location halo
+                            style.addLayer(
+                                CircleLayer(
+                                    "user-location-halo",
+                                    "user-location-source"
+                                ).withProperties(
+                                    circleRadius(18f),
+                                    circleColor("#4285F4"),
+                                    circleOpacity(0.18f)
+                                )
+                            )
+
+                            // Blue user location marker
+                            style.addLayer(
+                                CircleLayer(
+                                    "user-location-layer",
+                                    "user-location-source"
+                                ).withProperties(
+                                    circleRadius(7f),
+                                    circleColor("#4285F4"),
+                                    circleStrokeColor("#FFFFFF"),
+                                    circleStrokeWidth(2.5f)
+                                )
+                            )
+
+                            // Open collection point details when a marker is clicked
+                            map.addOnMapClickListener { location ->
+
+                                val screenPoint =
+                                    map.projection.toScreenLocation(
+                                        location
+                                    )
+
+                                val selectedFeatures =
+                                    map.queryRenderedFeatures(
+                                        screenPoint,
+                                        "collection-points-layer"
+                                    )
+
+                                val pointId =
+                                    selectedFeatures.firstOrNull()
+                                        ?.getNumberProperty("pointId")
+                                        ?.toInt()
+
+                                if (pointId != null) {
+                                    currentOnPointClick.value(pointId)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+
+            update = { view ->
+
+                // Read current state to observe location and search changes
+                val updatedPoints = currentPoints.value
+                val updatedLocation = currentUserLocation.value
+
+                view.getMapAsync { map ->
+                    map.getStyle { style ->
+
+                        // Update collection point markers
+                        style.getSourceAs<GeoJsonSource>(
+                            "collection-points-source"
+                        )?.setGeoJson(
+                            createFeatures(updatedPoints)
+                        )
+
+                        // Update the user location marker
+                        style.getSourceAs<GeoJsonSource>(
+                            "user-location-source"
+                        )?.setGeoJson(
+                            createUserLocationFeature(updatedLocation)
+                        )
+                    }
+                }
+            },
+
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Map controls
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Interactive Map",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = PrimaryColor
-            )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // My Location button
+            if (!focusOnSinglePoint && userLocation != null) {
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = 4.dp
+                    )
+                ) {
+                    IconButton(
+                        onClick = {
+                            val location =
+                                currentUserLocation.value
 
-            Text(
-                text = "Map preview",
-                fontSize = 12.sp,
-                color = MapTextMuted
-            )
+                            if (location != null) {
+                                mapView.getMapAsync { map ->
+                                    map.animateCamera(
+                                        CameraUpdateFactory
+                                            .newLatLngZoom(
+                                                LatLng(
+                                                    location.latitude,
+                                                    location.longitude
+                                                ),
+                                                13.0
+                                            )
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        // Draw the location icon
+                        Canvas(
+                            modifier = Modifier.size(22.dp)
+                        ) {
+                            val centerPoint = Offset(
+                                size.width / 2,
+                                size.height / 2
+                            )
+
+                            val radius = size.width * 0.30f
+                            val lineWidth = 1.8.dp.toPx()
+
+                            drawCircle(
+                                color = PrimaryColor,
+                                radius = radius,
+                                center = centerPoint,
+                                style = Stroke(width = lineWidth)
+                            )
+
+                            drawCircle(
+                                color = PrimaryColor,
+                                radius = size.width * 0.12f,
+                                center = centerPoint
+                            )
+
+                            drawLine(
+                                color = PrimaryColor,
+                                start = Offset(
+                                    centerPoint.x, 0f
+                                ),
+                                end = Offset(
+                                    centerPoint.x,
+                                    centerPoint.y - radius
+                                ),
+                                strokeWidth = lineWidth
+                            )
+
+                            drawLine(
+                                color = PrimaryColor,
+                                start = Offset(
+                                    centerPoint.x,
+                                    centerPoint.y + radius
+                                ),
+                                end = Offset(
+                                    centerPoint.x, size.height
+                                ),
+                                strokeWidth = lineWidth
+                            )
+
+                            drawLine(
+                                color = PrimaryColor,
+                                start = Offset(
+                                    0f, centerPoint.y
+                                ),
+                                end = Offset(
+                                    centerPoint.x - radius,
+                                    centerPoint.y
+                                ),
+                                strokeWidth = lineWidth
+                            )
+
+                            drawLine(
+                                color = PrimaryColor,
+                                start = Offset(
+                                    centerPoint.x + radius,
+                                    centerPoint.y
+                                ),
+                                end = Offset(
+                                    size.width, centerPoint.y
+                                ),
+                                strokeWidth = lineWidth
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Zoom controls
+            Card(
+                shape = RoundedCornerShape(10.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 4.dp
+                )
+            ) {
+                Column(
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally
+                ) {
+
+                    // Zoom in
+                    IconButton(
+                        onClick = {
+                            mapView.getMapAsync { map ->
+                                map.animateCamera(
+                                    CameraUpdateFactory.zoomIn()
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Text(
+                            text = "+",
+                            fontSize = 24.sp,
+                            color = PrimaryColor
+                        )
+                    }
+
+                    // Separator
+                    Box(
+                        modifier = Modifier
+                            .width(24.dp)
+                            .height(1.dp)
+                            .background(Color.LightGray)
+                    )
+
+                    // Zoom out
+                    IconButton(
+                        onClick = {
+                            mapView.getMapAsync { map ->
+                                map.animateCamera(
+                                    CameraUpdateFactory.zoomOut()
+                                )
+                            }
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Text(
+                            text = "−",
+                            fontSize = 24.sp,
+                            color = PrimaryColor
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -650,7 +1261,7 @@ private fun CollectionMapPreview() {
             onRetry = {},
             onPointClick = {},
 
-// Preview callback for back navigation
+            // Preview callback for back navigation
             onBackClick = {},
 
             onHomeClick = {},
