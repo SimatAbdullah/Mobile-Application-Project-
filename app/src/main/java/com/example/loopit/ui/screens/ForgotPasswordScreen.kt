@@ -1,7 +1,6 @@
 
 package com.example.loopit.ui.screens
 
-import android.util.Patterns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,23 +13,57 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.loopit.R
+import com.example.loopit.ui.viewmodel.ForgotPasswordUiState
+import com.example.loopit.ui.viewmodel.ForgotPasswordViewModel
 
 private val ResetPurple = Color(0xFF514BCD)
 private val ResetBackground = Color(0xFFF8F9FE)
 private val ResetDark = Color(0xFF10172A)
 private val ResetBorder = Color(0xFFE0E3ED)
 
+// Connects the screen to its ViewModel
 @Composable
-fun ForgotPasswordScreen(
+fun ForgotPasswordRoute(
     onBackClick: () -> Unit,
     onSendResetLink: (String) -> Unit
 ) {
-    var email by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf("") }
+    val forgotPasswordViewModel: ForgotPasswordViewModel =
+        viewModel()
+
+    val uiState by forgotPasswordViewModel.uiState.collectAsState()
+
+    ForgotPasswordScreen(
+        uiState = uiState,
+        onEmailChange = forgotPasswordViewModel::onEmailChange,
+        onBackClick = onBackClick,
+        onSendResetLink = {
+            if (forgotPasswordViewModel.validateEmail()) {
+                onSendResetLink(
+                    forgotPasswordViewModel.uiState.value.email.trim()
+                )
+            }
+        }
+    )
+}
+
+// Stateless password reset UI
+@Composable
+fun ForgotPasswordScreen(
+    uiState: ForgotPasswordUiState,
+    onEmailChange: (String) -> Unit,
+    onBackClick: () -> Unit,
+    onSendResetLink: () -> Unit
+) {
+    val backDescription = stringResource(R.string.auth_back)
 
     Column(
         modifier = Modifier
@@ -51,11 +84,16 @@ fun ForgotPasswordScreen(
                 color = ResetDark,
                 modifier = Modifier
                     .clickable { onBackClick() }
+                    .semantics {
+                        contentDescription = backDescription
+                    }
                     .padding(end = 20.dp)
             )
 
             Text(
-                text = "Reset Password",
+                text = stringResource(
+                    R.string.auth_reset_password
+                ),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = ResetDark
@@ -65,7 +103,9 @@ fun ForgotPasswordScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Enter your email and we'll send you a reset link.",
+            text = stringResource(
+                R.string.auth_reset_description
+            ),
             fontSize = 16.sp,
             color = Color(0xFF596176)
         )
@@ -73,7 +113,7 @@ fun ForgotPasswordScreen(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Email",
+            text = stringResource(R.string.auth_email),
             fontSize = 15.sp,
             color = ResetDark
         )
@@ -81,21 +121,21 @@ fun ForgotPasswordScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
-            value = email,
-            onValueChange = {
-                email = it
-                errorMessage = ""
-            },
+            value = uiState.email,
+            onValueChange = onEmailChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp),
             placeholder = {
                 Text(
-                    text = "you@example.com",
+                    text = stringResource(
+                        R.string.auth_email_placeholder
+                    ),
                     color = Color.Gray
                 )
             },
             singleLine = true,
+            isError = uiState.errorMessage != null,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
             ),
@@ -108,11 +148,12 @@ fun ForgotPasswordScreen(
             )
         )
 
-        if (errorMessage.isNotEmpty()) {
+        // Display validation errors
+        uiState.errorMessage?.let { errorId ->
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = errorMessage,
+                text = stringResource(errorId),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.error
             )
@@ -121,23 +162,7 @@ fun ForgotPasswordScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Button(
-            onClick = {
-                errorMessage = when {
-                    email.isBlank() ->
-                        "Please enter your email."
-
-                    !Patterns.EMAIL_ADDRESS
-                        .matcher(email.trim())
-                        .matches() ->
-                        "Please enter a valid email."
-
-                    else -> ""
-                }
-
-                if (errorMessage.isEmpty()) {
-                    onSendResetLink(email.trim())
-                }
-            },
+            onClick = onSendResetLink,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -150,7 +175,9 @@ fun ForgotPasswordScreen(
             )
         ) {
             Text(
-                text = "Send Reset Link",
+                text = stringResource(
+                    R.string.auth_send_reset_link
+                ),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White
