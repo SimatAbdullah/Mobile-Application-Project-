@@ -11,6 +11,8 @@ object Routes {
         return "home/$safeName/$recycledCount"
     }
 
+
+  /*  const val HOME = "home"*/
     const val YOUR_IMPACT = "your_impact"
     const val PROFILE = "profile"
 
@@ -26,6 +28,12 @@ object Routes {
     const val COLLECTION_POINT_DETAILS = "collection_point_details"
 
     const val RECORD_RECYCLING = "record_recycling"
+    fun recordRecyclingRoute(
+        collectionPointId: Int,
+        deviceId: Int
+    ): String {
+        return "$RECORD_RECYCLING/$collectionPointId/$deviceId"
+    }
     const val RECYCLING_CONFIRMATION = "recycling_confirmation"
     const val RECYCLING_HISTORY = "recycling_history"
     const val REWARDS = "rewards"
