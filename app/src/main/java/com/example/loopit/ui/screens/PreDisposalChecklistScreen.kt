@@ -2,13 +2,35 @@ package com.example.loopit.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,153 +38,139 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.loopit.ui.viewmodel.ChecklistItemUiModel
+import com.example.loopit.ui.viewmodel.DisposalUiState
 
-private val ChecklistPrimary = Color(0xFF504DCC)
-private val ChecklistPrimarySoft = Color(0xFFEDECFA)
-private val ChecklistCardBg = Color(0xFFF8F9FC)
-private val ChecklistTextPrimary = Color(0xFF1A1C24)
-private val ChecklistTextSecondary = Color(0xFF5E6375)
-
-data class ChecklistItemUiModel(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val isChecked: Boolean = false
-)
+private val LoopitPrimary = Color(0xFF504DCC)
+private val LoopitPrimarySoft = Color(0xFFEDECFA)
+private val LoopitSurfaceCard = Color(0xFFF8F9FC)
+private val LoopitTextPrimary = Color(0xFF1A1C24)
+private val LoopitTextSecondary = Color(0xFF5E6375)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PreDisposalChecklistScreen(
-    initialItems: List<ChecklistItemUiModel> = defaultChecklistItems(),
+    uiState: DisposalUiState,
+    onToggleItem: (Int) -> Unit = {},
     onBackClick: () -> Unit = {},
-    onContinueClick: () -> Unit = {}
+    onContinueClick: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
-    var items by remember { mutableStateOf(initialItems) }
-
-    val completedCount = items.count { it.isChecked }
-    val totalCount = items.size
-    val progress = if (totalCount > 0) completedCount.toFloat() / totalCount else 0f
-    val percentage = (progress * 100).toInt()
-    val allCompleted = completedCount == totalCount && totalCount > 0
+    val progressPercent = (uiState.progressFraction * 100).toInt()
 
     Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.White,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Before You Recycle",
-                        fontSize = 18.sp,
+                        text = "Pre-Disposal Checklist",
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = ChecklistTextPrimary
+                        color = LoopitTextPrimary
                     )
                 },
                 navigationIcon = {
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { onBackClick() },
-                        contentAlignment = Alignment.Center
-                    ) {
+                    TextButton(onClick = onBackClick) {
                         Text(
-                            text = "←",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ChecklistTextPrimary
+                            text = "← Back",
+                            color = LoopitPrimary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.White
+                )
             )
         },
         bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            Surface(
+                color = Color.White,
+                shadowElevation = 8.dp
             ) {
-                Button(
-                    onClick = onContinueClick,
-                    enabled = allCompleted,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ChecklistPrimary,
-                        disabledContainerColor = Color(0xFFD5D8E2)
-                    )
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    Text(
-                        text = "Continue",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    if (!uiState.isAllChecklistCompleted && uiState.totalCount > 0) {
+                        Text(
+                            text = "Complete all ${uiState.totalCount} items to enable Continue",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LoopitTextSecondary,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
+                    Button(
+                        onClick = onContinueClick,
+                        enabled = uiState.isAllChecklistCompleted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LoopitPrimary,
+                            contentColor = Color.White,
+                            disabledContainerColor = LoopitPrimarySoft,
+                            disabledContentColor = LoopitTextSecondary
+                        )
+                    ) {
+                        Text(
+                            text = "Continue to Collection Points",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
-        },
-        containerColor = Color.White
+        }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Prepare your device safely before recycling.",
-                fontSize = 15.sp,
-                color = ChecklistTextSecondary
-            )
-
-
-            ChecklistProgressCard(
-                completedCount = completedCount,
-                totalCount = totalCount,
-                percentage = percentage,
-                progress = progress
-            )
-
-
-            items.forEachIndexed { index, item ->
-                ChecklistItemRow(
-                    item = item,
-                    onToggle = {
-                        items = items.mapIndexed { i, current ->
-                            if (i == index) current.copy(isChecked = !current.isChecked) else current
-                        }
-                    }
+            item {
+                ChecklistProgressCard(
+                    deviceName = uiState.deviceName,
+                    checkedCount = uiState.checkedCount,
+                    totalCount = uiState.totalCount,
+                    progressFraction = uiState.progressFraction,
+                    progressPercent = progressPercent
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            items(uiState.checklistItems, key = { it.id }) { item ->
+                ChecklistRowCard(
+                    item = item,
+                    onToggle = { onToggleItem(item.id) }
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ChecklistProgressCard(
-    completedCount: Int,
+    deviceName: String,
+    checkedCount: Int,
     totalCount: Int,
-    percentage: Int,
-    progress: Float
+    progressFraction: Float,
+    progressPercent: Int
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = ChecklistPrimarySoft)
+        colors = CardDefaults.cardColors(containerColor = LoopitPrimarySoft)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -170,25 +178,26 @@ private fun ChecklistProgressCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$completedCount of $totalCount completed",
-                    fontSize = 14.sp,
+                    text = deviceName,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = ChecklistTextPrimary
+                    color = LoopitTextPrimary
                 )
                 Text(
-                    text = "$percentage%",
-                    fontSize = 14.sp,
+                    text = "$progressPercent% ($checkedCount/$totalCount)",
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = ChecklistPrimary
+                    color = LoopitPrimary
                 )
             }
+            Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(
-                progress = { progress },
+                progress = { progressFraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(CircleShape),
-                color = ChecklistPrimary,
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(99.dp)),
+                color = LoopitPrimary,
                 trackColor = Color.White
             )
         }
@@ -196,77 +205,74 @@ private fun ChecklistProgressCard(
 }
 
 @Composable
-private fun ChecklistItemRow(
+private fun ChecklistRowCard(
     item: ChecklistItemUiModel,
     onToggle: () -> Unit
 ) {
+    val cardBg = if (item.isChecked) LoopitPrimarySoft.copy(alpha = 0.55f) else LoopitSurfaceCard
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onToggle() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.isChecked) ChecklistPrimarySoft else ChecklistCardBg
-        )
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBg)
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
                 checked = item.isChecked,
                 onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(checkedColor = ChecklistPrimary)
+                colors = CheckboxDefaults.colors(
+                    checkedColor = LoopitPrimary,
+                    checkmarkColor = Color.White
+                )
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ChecklistTextPrimary
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = LoopitTextPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = item.subtitle,
-                    fontSize = 13.sp,
-                    color = ChecklistTextSecondary
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LoopitTextSecondary
                 )
             }
         }
     }
 }
 
-private fun defaultChecklistItems() = listOf(
-    ChecklistItemUiModel(
-        id = "delete_data",
-        title = "Delete personal data",
-        subtitle = "Use \"Factory reset\" in Settings."
-    ),
-    ChecklistItemUiModel(
-        id = "sign_out",
-        title = "Sign out of accounts",
-        subtitle = "Google, Apple, email & social apps."
-    ),
-    ChecklistItemUiModel(
-        id = "sim_card",
-        title = "Remove SIM card",
-        subtitle = "Use the SIM tool or a paperclip."
-    ),
-    ChecklistItemUiModel(
-        id = "sd_card",
-        title = "Remove memory/SD card (if any)",
-        subtitle = "Skip if your device has none."
-    )
-)
-
 @Preview(showBackground = true)
 @Composable
-fun PreDisposalChecklistScreenPreview() {
-    MaterialTheme {
-        PreDisposalChecklistScreen()
-    }
+private fun PreDisposalChecklistScreenPreview() {
+    PreDisposalChecklistScreen(
+        uiState = DisposalUiState(
+            deviceName = "Smartphone",
+            checklistItems = listOf(
+                ChecklistItemUiModel(
+                    id = 1,
+                    title = "Data backed up & accounts signed out",
+                    subtitle = "Personal files saved and accounts removed.",
+                    isChecked = true
+                ),
+                ChecklistItemUiModel(
+                    id = 2,
+                    title = "Factory reset completed",
+                    subtitle = "Sensitive information erased.",
+                    isChecked = false
+                )
+            )
+        )
+    )
 }
