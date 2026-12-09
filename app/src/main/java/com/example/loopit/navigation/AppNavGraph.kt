@@ -4,8 +4,6 @@ import android.net.Uri
 import android.widget.Toast
 import com.example.loopit.R
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,11 +15,11 @@ import com.example.loopit.ui.screens.LoginRoute
 import com.example.loopit.ui.screens.CreateAccountRoute
 import com.example.loopit.ui.screens.ForgotPasswordRoute
 import com.example.loopit.ui.screens.ProfileRoute
-import com.example.loopit.ui.screens.EditProfileScreen
+import com.example.loopit.ui.screens.EditProfileRoute
 import com.example.loopit.ui.screens.YourImpactRoute
 import com.example.loopit.ui.screens.IdentifyDeviceScreen
-import com.example.loopit.ui.screens.DisposalGuidanceScreen
-import com.example.loopit.ui.screens.PreDisposalChecklistScreen
+import com.example.loopit.ui.screens.DisposalGuidanceRoute
+import com.example.loopit.ui.screens.PreDisposalChecklistRoute
 import com.example.loopit.ui.screens.NotificationsScreen
 import com.example.loopit.ui.screens.AccountSettingsScreen
 import com.example.loopit.ui.screens.CollectionMapScreen
@@ -47,8 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.loopit.ui.screens.RecordRecyclingUiState
 import com.example.loopit.ui.viewmodel.DisposalViewModel
 import com.example.loopit.ui.viewmodel.DisposalViewModelFactory
-import com.example.loopit.ui.viewmodel.EditProfileViewModel
-import com.example.loopit.ui.viewmodel.EditProfileViewModelFactory
 
 @Composable
 fun AppNavGraph() {
@@ -96,10 +92,9 @@ fun AppNavGraph() {
         factory = disposalFactory
     )
 
-    val disposalUiState by disposalViewModel.uiState.collectAsState()
-
     // Clear previous recycling selections before starting a new flow
     fun clearRecyclingSelection() {
+        disposalViewModel.resetRecyclingFlow()
         selectedDeviceType = null
         recyclingDeviceName = null
         recyclingPointName = null
@@ -308,34 +303,12 @@ fun AppNavGraph() {
 
         // 6. Edit Profile - Dalia
         composable(Routes.EDIT_PROFILE) {
-            val editProfileFactory = remember(context) {
-                EditProfileViewModelFactory(context)
-            }
-            val editProfileViewModel: EditProfileViewModel = viewModel(
-                factory = editProfileFactory
-            )
-            val editProfileUiState by editProfileViewModel.uiState.collectAsState()
-
-            LaunchedEffect(currentUserId) {
-                editProfileViewModel.loadUserProfile(userId = currentUserId)
-            }
-
-            LaunchedEffect(editProfileUiState.saveSuccess) {
-                if (editProfileUiState.saveSuccess) {
-                    editProfileViewModel.consumeSaveSuccess()
-                    navController.popBackStack()
-                }
-            }
-
-            EditProfileScreen(
-                uiState = editProfileUiState,
-                onFullNameChange = editProfileViewModel::onFullNameChange,
-                onEmailChange = editProfileViewModel::onEmailChange,
-                onSaveClick = editProfileViewModel::saveProfile,
-                onCancelClick = {
+            EditProfileRoute(
+                userId = currentUserId,
+                onBackClick = {
                     navController.popBackStack()
                 },
-                onBackClick = {
+                onSaveSuccess = {
                     navController.popBackStack()
                 }
             )
@@ -508,12 +481,9 @@ fun AppNavGraph() {
                     .orEmpty()
             )
 
-            LaunchedEffect(deviceType) {
-                disposalViewModel.loadDeviceGuidance(deviceType)
-            }
-
-            DisposalGuidanceScreen(
-                uiState = disposalUiState,
+            DisposalGuidanceRoute(
+                deviceIdentifier = deviceType,
+                viewModel = disposalViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -527,9 +497,8 @@ fun AppNavGraph() {
 
         // 14. Pre-Disposal Checklist - Dalia
         composable(Routes.PRE_DISPOSAL_CHECKLIST) {
-            PreDisposalChecklistScreen(
-                uiState = disposalUiState,
-                onToggleItem = disposalViewModel::toggleChecklistItem,
+            PreDisposalChecklistRoute(
+                viewModel = disposalViewModel,
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -627,7 +596,7 @@ fun AppNavGraph() {
 
         // 18. Recycling History - Miad
         composable(Routes.RECYCLING_HISTORY) {
-            RecyclingHistoryScreen(l
+            RecyclingHistoryScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },

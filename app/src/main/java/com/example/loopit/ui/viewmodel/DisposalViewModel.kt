@@ -1,12 +1,16 @@
 package com.example.loopit.ui.viewmodel
 
 import android.content.Context
+import android.content.res.Resources
+import com.example.loopit.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.loopit.data.local.LoopitDatabase
-import com.example.loopit.data.local.dao.DeviceDao
 import com.example.loopit.data.local.entity.Device
+import com.example.loopit.data.repository.DeviceRepositoryImpl
+import com.example.loopit.domain.repository.DeviceRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,36 +19,70 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class DisposalViewModel(
-    private val deviceDao: DeviceDao
+    private val repository: DeviceRepository,
+    private val resources: Resources
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DisposalUiState())
     val uiState: StateFlow<DisposalUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var loadedDeviceIdentifier: String? = null
 
     fun loadDeviceGuidance(deviceIdentifier: String?) {
-        loadJob?.cancel()
 
         val cleanedQuery = deviceIdentifier?.trim().orEmpty()
-        val displayFallbackName = cleanedQuery.ifBlank { "Smartphone" }
+
+        // Preserve checklist progress for the same recycling flow
+        if (
+            loadedDeviceIdentifier == cleanedQuery &&
+            _uiState.value.guidanceSteps.isNotEmpty() &&
+            _uiState.value.errorMessage == null
+        ) {
+            return
+        }
+
+        loadJob?.cancel()
+
+        val displayFallbackName =
+            cleanedQuery.ifBlank { resources.getString(R.string.disposal_default_device) }
+
+        _uiState.value = DisposalUiState(
+            isLoading = true,
+            deviceName = displayFallbackName
+        )
+
+        loadedDeviceIdentifier = null
 
         loadJob = viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    deviceName = displayFallbackName,
-                    errorMessage = null
-                )
-            }
-
             try {
-                val allDevices = deviceDao.getAll()
-                val matchedDevice = findMatchingDevice(allDevices, cleanedQuery)
 
-                val resolvedName = matchedDevice?.name ?: displayFallbackName
-                val steps = buildGuidanceSteps(matchedDevice, resolvedName)
-                val checklist = buildChecklistForDevice(resolvedName)
+                val matchedDevice =
+                    if (cleanedQuery.toIntOrNull() != null) {
+                        repository.getDeviceById(
+                            cleanedQuery.toInt()
+                        )
+                    } else {
+                        val allDevices = repository.getAllDevices()
+
+                        findMatchingDevice(
+                            allDevices,
+                            cleanedQuery
+                        )
+                    }
+
+                val resolvedName =
+                    matchedDevice?.name ?: displayFallbackName
+
+                val steps = buildGuidanceSteps(
+                    matchedDevice,
+                    resolvedName
+                )
+
+                val checklist =
+                    buildChecklistForDevice(resolvedName)
+
+                loadedDeviceIdentifier = cleanedQuery
 
                 _uiState.update {
                     it.copy(
@@ -57,46 +95,86 @@ class DisposalViewModel(
                         errorMessage = null
                     )
                 }
+
+            } catch (e: CancellationException) {
+                throw e
+
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        deviceName = displayFallbackName,
-                        guidanceSteps = buildGuidanceSteps(null, displayFallbackName),
-                        checklistItems = buildChecklistForDevice(displayFallbackName),
-                        errorMessage = "Unable to load device guidance from database. Showing default steps."
-                    )
-                }
+
+                loadedDeviceIdentifier = null
+
+                _uiState.value = DisposalUiState(
+                    isLoading = false,
+                    deviceName = displayFallbackName,
+                    deviceId = null,
+                    pointValue = null,
+                    guidanceSteps = buildGuidanceSteps(
+                        null,
+                        displayFallbackName
+                    ),
+                    checklistItems = buildChecklistForDevice(
+                        displayFallbackName
+                    ),
+                    errorMessage = resources.getString(R.string.disposal_load_error)
+                )
             }
         }
     }
 
     fun toggleChecklistItem(itemId: Int) {
         _uiState.update { current ->
-            val updated = current.checklistItems.map { item ->
-                if (item.id == itemId) item.copy(isChecked = !item.isChecked) else item
+
+            if (current.isLoading) {
+                current
+            } else {
+                val updated = current.checklistItems.map { item ->
+                    if (item.id == itemId) {
+                        item.copy(isChecked = !item.isChecked)
+                    } else {
+                        item
+                    }
+                }
+
+                current.copy(checklistItems = updated)
             }
-            current.copy(checklistItems = updated)
         }
     }
 
     fun resetChecklist() {
         _uiState.update { current ->
             current.copy(
-                checklistItems = current.checklistItems.map { it.copy(isChecked = false) }
+                checklistItems = current.checklistItems.map {
+                    it.copy(isChecked = false)
+                }
             )
         }
     }
 
-    private fun findMatchingDevice(devices: List<Device>, query: String): Device? {
-        if (query.isBlank()) return devices.firstOrNull()
+    // Clear state when starting a new recycling flow
+    fun resetRecyclingFlow() {
+        loadJob?.cancel()
+        loadJob = null
+        loadedDeviceIdentifier = null
+        _uiState.value = DisposalUiState()
+    }
+
+    private fun findMatchingDevice(
+        devices: List<Device>,
+        query: String
+    ): Device? {
+
+        if (query.isBlank()) return null
 
         val idMatch = query.toIntOrNull()?.let { id ->
             devices.find { it.id == id }
         }
+
         if (idMatch != null) return idMatch
 
-        val exactName = devices.find { it.name.equals(query, ignoreCase = true) }
+        val exactName = devices.find {
+            it.name.equals(query, ignoreCase = true)
+        }
+
         if (exactName != null) return exactName
 
         return devices.find {
@@ -105,30 +183,41 @@ class DisposalViewModel(
         }
     }
 
-    private fun buildGuidanceSteps(device: Device?, resolvedName: String): List<GuidanceStepUiModel> {
+    private fun buildGuidanceSteps(
+        device: Device?,
+        resolvedName: String
+    ): List<GuidanceStepUiModel> {
+
         val steps = mutableListOf<GuidanceStepUiModel>()
 
-        val dbGuidance = device?.disposalGuidance?.trim().orEmpty()
+        val dbGuidance =
+            device?.disposalGuidance?.trim().orEmpty()
+
         if (dbGuidance.isNotBlank()) {
+
             val splitParts = dbGuidance
                 .split(Regex("(?<=[.!?])\\s+|\\n+"))
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
 
             if (splitParts.size > 1) {
+
                 splitParts.forEachIndexed { index, part ->
+
                     steps.add(
                         GuidanceStepUiModel(
-                            title = "Step ${index + 1}",
+                            title = resources.getString(R.string.disposal_step_number, index + 1),
                             description = part,
                             badgeText = "${index + 1}"
                         )
                     )
                 }
+
             } else {
+
                 steps.add(
                     GuidanceStepUiModel(
-                        title = "$resolvedName Recycling Guidance",
+                        title = resources.getString(R.string.disposal_device_guidance, resolvedName),
                         description = dbGuidance,
                         badgeText = "1"
                     )
@@ -138,34 +227,41 @@ class DisposalViewModel(
 
         val standardSteps = listOf(
             GuidanceStepUiModel(
-                title = "Back up & wipe personal data",
-                description = "Back up files, sign out of accounts, and factory reset if data is stored on $resolvedName.",
+                title = resources.getString(R.string.disposal_backup_title),
+                description = resources.getString(R.string.disposal_backup_description, resolvedName),
                 badgeText = "${steps.size + 1}"
             ),
             GuidanceStepUiModel(
-                title = "Battery safety",
-                description = "Do not puncture, crush, or expose batteries to high heat or moisture.",
+                title = resources.getString(R.string.disposal_battery_title),
+                description = resources.getString(R.string.disposal_battery_description),
                 badgeText = "${steps.size + 2}"
             ),
             GuidanceStepUiModel(
-                title = "No household trash",
-                description = "Never place e-waste in regular household bins due to hazardous materials.",
+                title = resources.getString(R.string.disposal_trash_title),
+                description = resources.getString(R.string.disposal_trash_description),
                 badgeText = "${steps.size + 3}"
             ),
             GuidanceStepUiModel(
-                title = "Use a certified collection point",
-                description = "Drop off $resolvedName at an approved Loopit collection point.",
+                title = resources.getString(R.string.disposal_collection_title),
+                description = resources.getString(R.string.disposal_collection_description, resolvedName),
                 badgeText = "${steps.size + 4}"
             )
         )
 
         standardSteps.forEach { std ->
+
             val alreadyIncluded = steps.any {
-                it.description.equals(std.description, ignoreCase = true)
+                it.description.equals(
+                    std.description,
+                    ignoreCase = true
+                )
             }
+
             if (!alreadyIncluded) {
                 steps.add(
-                    std.copy(badgeText = "${steps.size + 1}")
+                    std.copy(
+                        badgeText = "${steps.size + 1}"
+                    )
                 )
             }
         }
@@ -173,30 +269,33 @@ class DisposalViewModel(
         return steps
     }
 
-    private fun buildChecklistForDevice(deviceName: String): List<ChecklistItemUiModel> {
+    private fun buildChecklistForDevice(
+        deviceName: String
+    ): List<ChecklistItemUiModel> {
+
         return listOf(
             ChecklistItemUiModel(
                 id = 1,
-                title = "Data backed up & accounts signed out",
-                subtitle = "Personal files saved and cloud/local accounts removed from $deviceName.",
+                title = resources.getString(R.string.checklist_backup_title),
+                subtitle = resources.getString(R.string.checklist_backup_description, deviceName),
                 isChecked = false
             ),
             ChecklistItemUiModel(
                 id = 2,
-                title = "Factory reset completed (if applicable)",
-                subtitle = "Sensitive information erased before handing over the device.",
+                title = resources.getString(R.string.checklist_reset_title),
+                subtitle = resources.getString(R.string.checklist_reset_description),
                 isChecked = false
             ),
             ChecklistItemUiModel(
                 id = 3,
-                title = "Accessories & cables separated",
-                subtitle = "Chargers, SIM trays, or removable parts kept safe or sorted.",
+                title = resources.getString(R.string.checklist_accessories_title),
+                subtitle = resources.getString(R.string.checklist_accessories_description),
                 isChecked = false
             ),
             ChecklistItemUiModel(
                 id = 4,
-                title = "Safe for transport to collection point",
-                subtitle = "Device is undamaged and ready for safe recycling drop-off.",
+                title = resources.getString(R.string.checklist_transport_title),
+                subtitle = resources.getString(R.string.checklist_transport_description),
                 isChecked = false
             )
         )
@@ -208,11 +307,32 @@ class DisposalViewModelFactory(
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(DisposalViewModel::class.java)) {
-            val db = LoopitDatabase.getDatabase(context.applicationContext)
-            return DisposalViewModel(db.deviceDao()) as T
+    override fun <T : ViewModel> create(
+        modelClass: Class<T>
+    ): T {
+
+        if (
+            modelClass.isAssignableFrom(
+                DisposalViewModel::class.java
+            )
+        ) {
+
+            val db = LoopitDatabase.getDatabase(
+                context.applicationContext
+            )
+
+            val repository = DeviceRepositoryImpl(
+                db.deviceDao()
+            )
+
+            return DisposalViewModel(
+                repository = repository,
+                resources = context.applicationContext.resources
+            ) as T
         }
-        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+
+        throw IllegalArgumentException(
+            "Unknown ViewModel class: ${modelClass.name}"
+        )
     }
 }
