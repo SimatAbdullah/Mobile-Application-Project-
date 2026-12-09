@@ -50,6 +50,8 @@ import com.example.loopit.ui.viewmodel.DisposalViewModelFactory
 import com.example.loopit.ui.viewmodel.EditProfileViewModel
 import com.example.loopit.ui.viewmodel.EditProfileViewModelFactory
 
+import androidx.compose.ui.res.stringResource
+
 @Composable
 fun AppNavGraph() {
 
@@ -78,7 +80,7 @@ fun AppNavGraph() {
 
     // Store the devices accepted by the selected collection point
     var recyclingDeviceOptions by rememberSaveable {
-        mutableStateOf(arrayListOf<String>())
+        mutableStateOf<List<String>>(emptyList())
     }
 
     val collectionFactory = remember(context) {
@@ -103,7 +105,7 @@ fun AppNavGraph() {
         selectedDeviceType = null
         recyclingDeviceName = null
         recyclingPointName = null
-        recyclingDeviceOptions = arrayListOf()
+        recyclingDeviceOptions = emptyList()
     }
 
     // Bottom navigation
@@ -219,16 +221,17 @@ fun AppNavGraph() {
             )
         }
 
-        // 3. Reset Password
+// 3. Reset Password
         composable(Routes.FORGOT_PASSWORD) {
+            val resetUnavailableMessage =
+                stringResource(R.string.auth_reset_unavailable)
+
             ForgotPasswordRoute(
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onSendResetLink = { _ ->
-                    pending(
-                        context.getString(R.string.auth_reset_unavailable)
-                    )
+                    pending(resetUnavailableMessage)
                 }
             )
         }
@@ -469,9 +472,7 @@ fun AppNavGraph() {
                             recyclingPointName = point.name
 
 // Store only the devices accepted by this collection point
-                            recyclingDeviceOptions = ArrayList(
-                                point.acceptedDevices.map { it.name }
-                            )
+                            recyclingDeviceOptions = point.acceptedDevices.map { it.name }
 
                             // Navigate to the recycling record screen
                             navController.navigate(
@@ -627,7 +628,7 @@ fun AppNavGraph() {
 
         // 18. Recycling History - Miad
         composable(Routes.RECYCLING_HISTORY) {
-            RecyclingHistoryScreen(l
+            RecyclingHistoryScreen(
                 onBackClick = {
                     navController.popBackStack()
                 },
