@@ -1,3 +1,50 @@
+
 <resources>
+
     <string name="app_name">Loopit</string>
+
+    <!-- Authentication - Shared -->
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password_placeholder">••••••••</string>
+    <string name="auth_login">Log In</string>
+    <string name="auth_create_account">Create Account</string>
+    <string name="auth_back">Back</string>
+
+    <!-- Login Screen -->
+    <string name="auth_logo_description">Loopit Logo</string>
+    <string name="auth_tagline">Give old electronics a second loop.</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_new_user">New to Loopit?</string>
+    <string name="auth_logging_in">Logging in...</string>
+
+    <!-- Create Account Screen -->
+    <string name="auth_register_subtitle">Start recycling responsibly.</string>
+    <string name="auth_full_name">Full name</string>
+    <string name="auth_full_name_placeholder">Enter your full name</string>
+    <string name="auth_password_hint">At least 8 characters</string>
+    <string name="auth_confirm_password">Confirm password</string>
+    <string name="auth_confirm_password_placeholder">Repeat password</string>
+    <string name="auth_existing_account">Already have an account?</string>
+    <string name="auth_creating_account">Creating account...</string>
+
+    <!-- Forgot Password Screen -->
+    <string name="auth_reset_password">Reset Password</string>
+    <string name="auth_reset_description">Password recovery is currently unavailable. You can enter your email to preview the reset process.</string>
+    <string name="auth_send_reset_link">Send Reset Link</string>
+    <string name="auth_reset_unavailable">Password recovery is currently unavailable. No email was sent.</string>
+
+    <!-- Validation Messages -->
+    <string name="auth_error_empty_fields">Please fill in all fields.</string>
+    <string name="auth_error_invalid_email">Please enter a valid email.</string>
+    <string name="auth_error_short_password">Password must be at least 8 characters.</string>
+    <string name="auth_error_password_mismatch">Passwords do not match.</string>
+    <string name="auth_error_duplicate_email">An account with this email already exists.</string>
+    <string name="auth_error_create_account">Unable to create account. Please try again.</string>
+    <string name="auth_error_empty_credentials">Please enter your email and password.</string>
+    <string name="auth_error_invalid_credentials">Incorrect email or password.</string>
+    <string name="auth_error_login">Unable to log in. Please try again.</string>
+    <string name="auth_error_empty_email">Please enter your email.</string>
+
 </resources>

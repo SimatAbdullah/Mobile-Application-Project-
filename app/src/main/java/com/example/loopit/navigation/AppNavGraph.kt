@@ -1,9 +1,8 @@
-
 package com.example.loopit.navigation
 
 import android.net.Uri
 import android.widget.Toast
-
+import com.example.loopit.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -11,11 +10,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-
-import com.example.loopit.ui.screens.LoginScreen
-import com.example.loopit.ui.screens.CreateAccountScreen
-import com.example.loopit.ui.screens.ForgotPasswordScreen
 import com.example.loopit.ui.screens.HomeRoute
+import com.example.loopit.ui.screens.LoginRoute
+import com.example.loopit.ui.screens.CreateAccountRoute
+import com.example.loopit.ui.screens.ForgotPasswordRoute
 import com.example.loopit.ui.screens.ProfileRoute
 import com.example.loopit.ui.screens.EditProfileScreen
 import com.example.loopit.ui.screens.YourImpactRoute
@@ -51,6 +49,11 @@ fun AppNavGraph() {
 
     val navController = rememberNavController()
     val context = LocalContext.current
+
+    // Stores the authenticated user ID for the current session
+    var currentUserId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
 
     // Preserve the selected device type throughout the recycling flow
     var selectedDeviceType by rememberSaveable {
@@ -121,15 +124,23 @@ fun AppNavGraph() {
     }
 
     fun logout() {
-
-        // Clear recycling selections when the user logs out
+        currentUserId = null
         clearRecyclingSelection()
 
+        // Remove saved tab navigation states
+        navController.clearBackStack(Routes.HOME)
+        navController.clearBackStack(Routes.PROFILE)
+        navController.clearBackStack(Routes.REWARDS)
+        navController.clearBackStack(Routes.COLLECTION_POINTS)
+
+        // Clear the authenticated navigation stack
         navController.navigate(Routes.LOGIN) {
-            popUpTo(Routes.LOGIN) {
-                inclusive = false
+            popUpTo(navController.graph.id) {
+                inclusive = true
+                saveState = false
             }
             launchSingleTop = true
+            restoreState = false
         }
     }
 
@@ -148,9 +159,9 @@ fun AppNavGraph() {
 
         // 1. Login
         composable(Routes.LOGIN) {
-            LoginScreen(
-                onLoginClick = { _, _ ->
-                    // Demo login
+            LoginRoute(
+                onLoginSuccess = { userId ->
+                    currentUserId = userId
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) {
                             inclusive = true
@@ -169,7 +180,7 @@ fun AppNavGraph() {
 
         // 2. Create Account
         composable(Routes.CREATE_ACCOUNT) {
-            CreateAccountScreen(
+            CreateAccountRoute(
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -181,8 +192,8 @@ fun AppNavGraph() {
                         launchSingleTop = true
                     }
                 },
-                onCreateAccountClick = { _, _, _ ->
-                    // Demo account creation
+                onCreateAccountSuccess = { userId ->
+                    currentUserId = userId
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) {
                             inclusive = true
@@ -195,13 +206,13 @@ fun AppNavGraph() {
 
         // 3. Reset Password
         composable(Routes.FORGOT_PASSWORD) {
-            ForgotPasswordScreen(
+            ForgotPasswordRoute(
                 onBackClick = {
                     navController.popBackStack()
                 },
                 onSendResetLink = { _ ->
                     pending(
-                        "Demo only: Password reset is not available yet. No email was sent."
+                        context.getString(R.string.auth_reset_unavailable)
                     )
                 }
             )
@@ -493,6 +504,7 @@ fun AppNavGraph() {
         // 15. Rewards
         composable(Routes.REWARDS) {
             RewardsRoute(
+                userId = currentUserId.orEmpty(),
                 onHomeTabClick = {
                     returnToHome()
                 },
