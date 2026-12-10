@@ -82,6 +82,8 @@ import com.example.loopit.domain.model.UserCoordinates
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 
 private val PrimaryColor = Color(0xFF6B3CE9)
 private val MapBackground = Color(0xFFFAFAFC)
@@ -266,8 +268,7 @@ private fun CollectionMapContent(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "Collection Points",
-                    fontSize = 18.sp,
+                    text = stringResource(R.string.collection_map_title),                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MapTextDark
                 )
@@ -280,8 +281,7 @@ private fun CollectionMapContent(
                 onValueChange = onSearchQueryChange,
                 placeholder = {
                     Text(
-                        text = "Search a location",
-                        color = MapTextMuted,
+                        text = stringResource(R.string.collection_map_search),                        color = MapTextMuted,
                         fontSize = 14.sp
                     )
                 },
@@ -340,8 +340,7 @@ private fun CollectionMapContent(
                             onDeviceFilterChange(null)
                         },
                         label = {
-                            Text("All Devices")
-                        },
+                            Text(stringResource(R.string.collection_map_all_devices))                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = PrimaryColor,
                             selectedLabelColor = Color.White
@@ -385,8 +384,10 @@ private fun CollectionMapContent(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = "${uiState.filteredPoints.size} points nearby",
-                fontSize = 16.sp,
+                text = stringResource(
+                    R.string.collection_map_nearby,
+                    uiState.filteredPoints.size
+                ),                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MapTextDark
             )
@@ -423,8 +424,7 @@ private fun CollectionMapContent(
                         TextButton(
                             onClick = onRetry
                         ) {
-                            Text("Try Again")
-                        }
+                            Text(stringResource(R.string.collection_map_retry))                        }
                     }
                 }
 
@@ -435,8 +435,7 @@ private fun CollectionMapContent(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("No collection points found.")
-                    }
+                        Text(stringResource(R.string.collection_map_no_points))                    }
                 }
 
                 else -> {
@@ -482,8 +481,10 @@ fun InteractiveMap(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text("Interactive Map", color = PrimaryColor)
-        }
+            Text(
+                stringResource(R.string.collection_map_preview),
+                color = PrimaryColor
+            )        }
         return
     }
 
@@ -992,10 +993,10 @@ private fun CollectionPointCard(
                     text = point.distanceKm?.let {
                         String.format(
                             Locale.US,
-                            "%.1f km away",
+                            stringResource(R.string.collection_distance),
                             it
                         )
-                    } ?: "Distance unavailable",
+                    } ?: stringResource(R.string.collection_distance_unavailable),
                     fontSize = 12.sp,
                     color = PrimaryColor
                 )
@@ -1003,18 +1004,21 @@ private fun CollectionPointCard(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = point.acceptedDevices
-                        .take(2)
+                    text = point.acceptedDevices.take(2)
                         .joinToString(", ") { it.name }
-                        .ifEmpty { "Accepted devices unavailable" },
+                        .ifEmpty {
+                            stringResource(R.string.collection_devices_unavailable)
+                        },
                     fontSize = 12.sp,
                     color = MapTextMuted
                 )
 
                 if (point.acceptedDevices.size > 2) {
                     Text(
-                        text = "+${point.acceptedDevices.size - 2}",
-                        fontSize = 12.sp,
+                        text = stringResource(
+                            R.string.collection_more_devices,
+                            point.acceptedDevices.size - 2
+                        ),                        fontSize = 12.sp,
                         color = MapTextMuted
                     )
                 }
@@ -1043,15 +1047,13 @@ private fun CollectionMapBottomBar(
             selected = false,
             onClick = onHomeClick,
             icon = { MapNavIcon("Home", MapTextMuted) },
-            label = { Text("Home") }
-        )
+            label = { Text(stringResource(R.string.collection_map_home)) }        )
 
         NavigationBarItem(
             selected = true,
             onClick = {},
             icon = { MapNavIcon("Map", PrimaryColor) },
-            label = { Text("Map") },
-            colors = NavigationBarItemDefaults.colors(
+            label = { Text(stringResource(R.string.collection_map_tab)) },            colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = PrimaryColor,
                 selectedTextColor = PrimaryColor,
                 indicatorColor = MapPurpleLight
@@ -1062,15 +1064,13 @@ private fun CollectionMapBottomBar(
             selected = false,
             onClick = onRewardsClick,
             icon = { MapNavIcon("Rewards", MapTextMuted) },
-            label = { Text("Rewards") }
-        )
+            label = { Text(stringResource(R.string.rewards_title)) }        )
 
         NavigationBarItem(
             selected = false,
             onClick = onProfileClick,
             icon = { MapNavIcon("Profile", MapTextMuted) },
-            label = { Text("Profile") }
-        )
+            label = { Text(stringResource(R.string.collection_map_profile)) }        )
     }
 }
 
