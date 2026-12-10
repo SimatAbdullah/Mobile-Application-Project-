@@ -28,25 +28,52 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-
-
+import com.example.loopit.R
 
 data class RecyclingConfirmationUiState(
-    val deviceName: String = "smartphone",
-    val earnedPoints: Int = 120
+    val deviceName: String = "",
+    val collectionPointName: String = "",
+    val earnedPoints: Int = 0,
+    val isPersisted: Boolean = true
 )
 
 @Composable
+fun RecyclingConfirmationRoute(
+    deviceName: String,
+    collectionPointName: String = "",
+    earnedPoints: Int,
+    isPersisted: Boolean = true,
+    onViewHistoryClick: () -> Unit = {},
+    onViewRewardsClick: () -> Unit = {},
+    onBackToHomeClick: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    RecyclingConfirmationScreen(
+        uiState = RecyclingConfirmationUiState(
+            deviceName = deviceName,
+            collectionPointName = collectionPointName,
+            earnedPoints = earnedPoints,
+            isPersisted = isPersisted
+        ),
+        onViewHistoryClick = onViewHistoryClick,
+        onViewRewardsClick = onViewRewardsClick,
+        onBackToHomeClick = onBackToHomeClick,
+        modifier = modifier
+    )
+}
+
+@Composable
 fun RecyclingConfirmationScreen(
-    modifier: Modifier = Modifier,
     uiState: RecyclingConfirmationUiState = RecyclingConfirmationUiState(),
     onViewHistoryClick: () -> Unit = {},
     onViewRewardsClick: () -> Unit = {},
     onBackToHomeClick: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
@@ -74,7 +101,7 @@ fun RecyclingConfirmationScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircleOutline,
-                            contentDescription = "Success",
+                            contentDescription = stringResource(R.string.cd_success),
                             tint = PrimaryPurple,
                             modifier = Modifier.size(44.dp)
                         )
@@ -84,7 +111,11 @@ fun RecyclingConfirmationScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Recycling recorded!",
+                    text = if (uiState.isPersisted) {
+                        stringResource(R.string.recycling_confirmation_title)
+                    } else {
+                        stringResource(R.string.error_save_record)
+                    },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -92,11 +123,23 @@ fun RecyclingConfirmationScreen(
                 )
 
                 Text(
-                    text = "Your ${uiState.deviceName} has been added to your history.",
+                    text = stringResource(
+                        R.string.recycling_confirmation_subtitle,
+                        uiState.deviceName.lowercase()
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+
+                if (uiState.collectionPointName.isNotBlank()) {
+                    Text(
+                        text = "${stringResource(R.string.label_collection_point)}: ${uiState.collectionPointName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 Surface(
                     shape = CircleShape,
@@ -115,7 +158,7 @@ fun RecyclingConfirmationScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "+${uiState.earnedPoints} points earned",
+                            text = stringResource(R.string.label_points_earned, uiState.earnedPoints),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = GoldAccent
@@ -141,7 +184,7 @@ fun RecyclingConfirmationScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "View History",
+                        text = stringResource(R.string.action_view_history),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -155,7 +198,7 @@ fun RecyclingConfirmationScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "View Rewards",
+                        text = stringResource(R.string.action_view_rewards),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -170,7 +213,7 @@ fun RecyclingConfirmationScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Back to Home",
+                        text = stringResource(R.string.action_back_to_home),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -185,6 +228,13 @@ fun RecyclingConfirmationScreen(
 @Composable
 private fun RecyclingConfirmationScreenPreview() {
     MaterialTheme {
-        RecyclingConfirmationScreen()
+        RecyclingConfirmationScreen(
+            uiState = RecyclingConfirmationUiState(
+                deviceName = "Smartphone",
+                collectionPointName = "Green Loop Recycling Center",
+                earnedPoints = 120,
+                isPersisted = true
+            )
+        )
     }
 }

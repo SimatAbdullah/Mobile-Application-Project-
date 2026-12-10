@@ -1,10 +1,9 @@
 package com.example.loopit.data.local.dao
-
+/**/
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import com.example.loopit.data.local.entity.RecyclingRecord
-
 @Dao
 interface RecyclingRecordDao {
 
@@ -12,7 +11,7 @@ interface RecyclingRecordDao {
     suspend fun getByUser(userId: String): List<RecyclingRecord>
 
     @Insert
-    suspend fun insert(record: RecyclingRecord)
+    suspend fun insert(record: RecyclingRecord): Long
 
     @Query("SELECT * FROM RecyclingRecord")
     suspend fun getAll(): List<RecyclingRecord>

@@ -2,40 +2,67 @@ package com.example.loopit.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.loopit.data.UserSessionManager
-import com.example.loopit.data.local.dao.CollectionPointDao
-import com.example.loopit.data.local.dao.CollectionPointDeviceDao
-import com.example.loopit.data.local.dao.DeviceDao
-import com.example.loopit.data.local.dao.RecyclingRecordDao
-import com.example.loopit.data.local.entity.RecyclingRecord
+import com.example.loopit.data.repository.CollectionPointNotFoundException
+import com.example.loopit.data.repository.DeviceNotAcceptedException
+import com.example.loopit.data.repository.DeviceNotFoundException
+import com.example.loopit.data.repository.NotSignedInException
+import com.example.loopit.domain.model.RecyclingHistoryItem
+import com.example.loopit.domain.repository.RecyclingRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-/**/
+
+enum class RecyclingErrorCode {
+    NOT_SIGNED_IN,
+    DEVICE_NOT_FOUND,
+    COLLECTION_POINT_NOT_FOUND,
+    DEVICE_NOT_ACCEPTED,
+    LOAD_DETAILS_FAILED,
+    SAVE_RECORD_FAILED,
+    LOAD_HISTORY_FAILED
+}
+
+data class SavedRecyclingResult(
+    val recordId: Int,
+    val deviceName: String,
+    val collectionPointName: String,
+    val pointsEarned: Int,
+    val recycledAt: Long
+)
+
 data class RecyclingUiState(
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val saveSuccess: Boolean = false,
+    val isDeviceAccepted: Boolean = true,
+    val resolvedDeviceId: Int? = null,
+    val resolvedCollectionPointId: Int? = null,
     val deviceName: String = "",
     val collectionPointName: String = "",
     val pointsEarned: Int = 0,
-    val errorMessage: String? = null,
-    val isSaving: Boolean = false,
-    val saveSuccess: Boolean = false
+    val errorCode: RecyclingErrorCode? = null,
+    val savedResult: SavedRecyclingResult? = null,
+    val totalDevices: Int = 0,
+    val totalPoints: Int = 0,
+    val isHistoryLoading: Boolean = false,
+    val historyErrorCode: RecyclingErrorCode? = null,
+    val historyItems: List<RecyclingHistoryItem> = emptyList()
 )
 
 class RecyclingViewModel(
-    private val deviceDao: DeviceDao,
-    private val collectionPointDao: CollectionPointDao,
-    private val collectionPointDeviceDao: CollectionPointDeviceDao,
-    private val recyclingRecordDao: RecyclingRecordDao,
-    private val userSessionManager: UserSessionManager
+    private val recyclingRepository: RecyclingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RecyclingUiState())
-    val uiState = _uiState.asStateFlow()
+    val uiState: StateFlow<RecyclingUiState> = _uiState.asStateFlow()
 
-    fun loadRecyclingDetails(
+    private var saveJob: Job? = null
+
+    fun loadDetailsByIds(
         collectionPointId: Int,
         deviceId: Int
     ) {
@@ -43,122 +70,193 @@ class RecyclingViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = true,
-                    errorMessage = null
+                    errorCode = null,
+                    saveSuccess = false,
+                    savedResult = null
                 )
             }
-
             try {
-                val device = deviceDao.getById(deviceId)
-                    ?: throw IllegalStateException("Device not found.")
-
-                val collectionPoint =
-                    collectionPointDao.getById(collectionPointId)
-                        ?: throw IllegalStateException(
-                            "Collection point not found."
-                        )
-
-                val acceptedDevices =
-                    collectionPointDeviceDao.getDevicesByCollectionPoint(
-                        collectionPointId
-                    )
-
-                val isAccepted = acceptedDevices.any {
-                    it.id == deviceId
-                }
-
-                if (!isAccepted) {
-                    throw IllegalStateException(
-                        "This collection point does not accept this device."
-                    )
-                }
-
+                val details = recyclingRepository.getRecyclingDetailsByIds(
+                    collectionPointId = collectionPointId,
+                    deviceId = deviceId
+                )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        deviceName = device.name,
-                        collectionPointName = collectionPoint.name,
-                        pointsEarned = device.pointValue,
-                        errorMessage = null
+                        isDeviceAccepted = details.isAccepted,
+                        resolvedDeviceId = details.device.id,
+                        resolvedCollectionPointId = details.collectionPoint.id,
+                        deviceName = details.device.name,
+                        collectionPointName = details.collectionPoint.name,
+                        pointsEarned = details.pointsValue,
+                        errorCode = if (details.isAccepted) null else RecyclingErrorCode.DEVICE_NOT_ACCEPTED
                     )
                 }
-
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.message
-                            ?: "Unable to load recycling details."
+                        isDeviceAccepted = false,
+                        errorCode = mapExceptionToErrorCode(
+                            e,
+                            fallback = RecyclingErrorCode.LOAD_DETAILS_FAILED
+                        )
                     )
                 }
             }
         }
     }
 
-    fun saveRecyclingRecord(
-        collectionPointId: Int,
-        deviceId: Int
+    fun loadDetailsByNames(
+        deviceName: String,
+        collectionPointName: String
     ) {
-        if (_uiState.value.isSaving || _uiState.value.saveSuccess) {
-            return
-        }
+        if (deviceName.isBlank() || collectionPointName.isBlank()) return
 
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    isSaving = true,
-                    errorMessage = null
+                    isLoading = true,
+                    errorCode = null,
+                    saveSuccess = false,
+                    savedResult = null
                 )
             }
-
             try {
-                val userId = userSessionManager.getUserId()
-                    ?: throw IllegalStateException(
-                        "Please log in before recording recycling."
-                    )
-
-                val device = deviceDao.getById(deviceId)
-                    ?: throw IllegalStateException("Device not found.")
-
-                val collectionPoint =
-                    collectionPointDao.getById(collectionPointId)
-                        ?: throw IllegalStateException(
-                            "Collection point not found."
-                        )
-
-                val acceptedDevices =
-                    collectionPointDeviceDao.getDevicesByCollectionPoint(
-                        collectionPointId
-                    )
-
-                if (acceptedDevices.none { it.id == deviceId }) {
-                    throw IllegalStateException(
-                        "This collection point does not accept this device."
+                val details = recyclingRepository.getRecyclingDetailsByNames(
+                    deviceName = deviceName,
+                    collectionPointName = collectionPointName
+                )
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isDeviceAccepted = details.isAccepted,
+                        resolvedDeviceId = details.device.id,
+                        resolvedCollectionPointId = details.collectionPoint.id,
+                        deviceName = details.device.name,
+                        collectionPointName = details.collectionPoint.name,
+                        pointsEarned = details.pointsValue,
+                        errorCode = if (details.isAccepted) null else RecyclingErrorCode.DEVICE_NOT_ACCEPTED
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isDeviceAccepted = false,
+                        errorCode = mapExceptionToErrorCode(
+                            e,
+                            fallback = RecyclingErrorCode.LOAD_DETAILS_FAILED
+                        )
+                    )
+                }
+            }
+        }
+    }
 
-                val record = RecyclingRecord(
+    fun saveRecycling(
+        userId: String?,
+        collectionPointId: Int? = null,
+        deviceId: Int? = null,
+        deviceName: String? = null,
+        collectionPointName: String? = null
+    ) {
+        val current = _uiState.value
+        if (current.isSaving || current.saveSuccess || saveJob?.isActive == true) {
+            return
+        }
+
+        if (userId.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(
+                    isSaving = false,
+                    saveSuccess = false,
+                    errorCode = RecyclingErrorCode.NOT_SIGNED_IN
+                )
+            }
+            return
+        }
+
+        saveJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSaving = true,
+                    errorCode = null,
+                    saveSuccess = false
+                )
+            }
+            try {
+                val targetDeviceId: Int
+                val targetPointId: Int
+                val resolvedDeviceName: String
+                val resolvedPointName: String
+
+                if (collectionPointId != null && deviceId != null) {
+                    val details = recyclingRepository.getRecyclingDetailsByIds(
+                        collectionPointId = collectionPointId,
+                        deviceId = deviceId
+                    )
+                    if (!details.isAccepted) {
+                        throw DeviceNotAcceptedException()
+                    }
+                    targetDeviceId = details.device.id
+                    targetPointId = details.collectionPoint.id
+                    resolvedDeviceName = details.device.name
+                    resolvedPointName = details.collectionPoint.name
+                } else {
+                    val nameDevice = deviceName?.takeIf { it.isNotBlank() }
+                        ?: throw DeviceNotFoundException()
+                    val namePoint = collectionPointName?.takeIf { it.isNotBlank() }
+                        ?: throw CollectionPointNotFoundException()
+
+                    val details = recyclingRepository.getRecyclingDetailsByNames(
+                        deviceName = nameDevice,
+                        collectionPointName = namePoint
+                    )
+                    if (!details.isAccepted) {
+                        throw DeviceNotAcceptedException()
+                    }
+                    targetDeviceId = details.device.id
+                    targetPointId = details.collectionPoint.id
+                    resolvedDeviceName = details.device.name
+                    resolvedPointName = details.collectionPoint.name
+                }
+
+                val savedRecord = recyclingRepository.saveRecyclingRecord(
                     userId = userId,
-                    deviceId = deviceId,
-                    collectionPointId = collectionPointId,
-                    pointsEarned = device.pointValue,
+                    deviceId = targetDeviceId,
+                    collectionPointId = targetPointId,
                     recycledAt = System.currentTimeMillis()
                 )
 
-                recyclingRecordDao.insert(record)
+                val result = SavedRecyclingResult(
+                    recordId = savedRecord.id,
+                    deviceName = resolvedDeviceName,
+                    collectionPointName = resolvedPointName,
+                    pointsEarned = savedRecord.pointsEarned,
+                    recycledAt = savedRecord.recycledAt
+                )
 
                 _uiState.update {
                     it.copy(
                         isSaving = false,
                         saveSuccess = true,
-                        deviceName = device.name,
-                        collectionPointName = collectionPoint.name,
-                        pointsEarned = device.pointValue,
-                        errorMessage = null
+                        isDeviceAccepted = true,
+                        resolvedDeviceId = targetDeviceId,
+                        resolvedCollectionPointId = targetPointId,
+                        deviceName = resolvedDeviceName,
+                        collectionPointName = resolvedPointName,
+                        pointsEarned = savedRecord.pointsEarned,
+                        savedResult = result,
+                        errorCode = null
                     )
                 }
 
+                refreshHistoryAndStatsInternal(userId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -166,21 +264,112 @@ class RecyclingViewModel(
                     it.copy(
                         isSaving = false,
                         saveSuccess = false,
-                        errorMessage = e.message
-                            ?: "Unable to save recycling record."
+                        savedResult = null,
+                        errorCode = mapExceptionToErrorCode(
+                            e,
+                            fallback = RecyclingErrorCode.SAVE_RECORD_FAILED
+                        )
                     )
                 }
+            } finally {
+                saveJob = null
             }
         }
     }
 
-    fun resetSaveState() {
+    fun loadHistoryAndStats(userId: String?) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isHistoryLoading = true,
+                    historyErrorCode = null
+                )
+            }
+            if (userId.isNullOrBlank()) {
+                _uiState.update {
+                    it.copy(
+                        isHistoryLoading = false,
+                        historyItems = emptyList(),
+                        totalDevices = 0,
+                        totalPoints = 0,
+                        historyErrorCode = null
+                    )
+                }
+                return@launch
+            }
+            refreshHistoryAndStatsInternal(userId)
+        }
+    }
+
+    fun clearUserSessionData() {
+        saveJob?.cancel()
+        saveJob = null
+        _uiState.value = RecyclingUiState()
+    }
+
+    fun consumeSaveNavigation() {
         _uiState.update {
             it.copy(
                 isSaving = false,
                 saveSuccess = false,
-                errorMessage = null
+                errorCode = null
             )
+        }
+    }
+
+    fun resetForNewEntry() {
+        saveJob?.cancel()
+        saveJob = null
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                isSaving = false,
+                saveSuccess = false,
+                errorCode = null,
+                savedResult = null
+            )
+        }
+    }
+
+    private suspend fun refreshHistoryAndStatsInternal(userId: String) {
+        try {
+            val items = recyclingRepository.getRecyclingHistory(userId)
+            val totalDevices = recyclingRepository.getTotalRecycled(userId)
+            val totalPoints = recyclingRepository.getTotalPoints(userId)
+            _uiState.update {
+                it.copy(
+                    isHistoryLoading = false,
+                    historyItems = items,
+                    totalDevices = totalDevices,
+                    totalPoints = totalPoints,
+                    historyErrorCode = null
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    isHistoryLoading = false,
+                    historyErrorCode = mapExceptionToErrorCode(
+                        e,
+                        fallback = RecyclingErrorCode.LOAD_HISTORY_FAILED
+                    )
+                )
+            }
+        }
+    }
+
+    private fun mapExceptionToErrorCode(
+        e: Exception,
+        fallback: RecyclingErrorCode
+    ): RecyclingErrorCode {
+        return when (e) {
+            is NotSignedInException -> RecyclingErrorCode.NOT_SIGNED_IN
+            is DeviceNotFoundException -> RecyclingErrorCode.DEVICE_NOT_FOUND
+            is CollectionPointNotFoundException -> RecyclingErrorCode.COLLECTION_POINT_NOT_FOUND
+            is DeviceNotAcceptedException -> RecyclingErrorCode.DEVICE_NOT_ACCEPTED
+            else -> fallback
         }
     }
 }
