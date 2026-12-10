@@ -27,6 +27,19 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.loopit.R
+import com.example.loopit.ui.viewmodel.HomeViewModel
+import com.example.loopit.ui.viewmodel.HomeViewModelFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +54,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,7 +63,9 @@ import androidx.compose.ui.unit.sp
 data class HomeUiState(
     val userName: String = "",
     val recycledDevicesCount: Int = 0,
-    val pointsEarned: Int = 0
+    val pointsEarned: Int = 0,
+    val isLoading: Boolean = false,
+    val errorMessage: Int? = null
 )
 
 private val PurplePrimary = Color(0xFF6B3CE9)
@@ -63,8 +79,8 @@ private val BackgroundGray = Color(0xFFFAFAFC)
 
 @Composable
 fun HomeRoute(
+    userId: String?,
     modifier: Modifier = Modifier,
-    uiState: HomeUiState = HomeUiState(),
     onNotificationsClick: () -> Unit = {},
     onIdentifyDeviceClick: () -> Unit = {},
     onFindCollectionPointsClick: () -> Unit = {},
@@ -75,6 +91,17 @@ fun HomeRoute(
     onRewardsTabClick: () -> Unit = {},
     onProfileTabClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current.applicationContext
+    val factory = remember(context) { HomeViewModelFactory(context) }
+    val homeViewModel: HomeViewModel = viewModel(
+        key = "home:${userId.orEmpty()}", factory = factory
+    )
+    val uiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(homeViewModel, userId) {
+        homeViewModel.load(userId)
+        onPauseOrDispose { homeViewModel.cancelLoad() }
+    }
+
     HomeScreen(
         uiState = uiState,
         onNotificationsClick = onNotificationsClick,
@@ -86,7 +113,8 @@ fun HomeRoute(
         onMapTabClick = onMapTabClick,
         onRewardsTabClick = onRewardsTabClick,
         onProfileTabClick = onProfileTabClick,
-        modifier = modifier
+        modifier = modifier,
+        onRetry = { homeViewModel.load(userId) }
     )
 }
 
@@ -102,9 +130,13 @@ fun HomeScreen(
     onMapTabClick: () -> Unit,
     onRewardsTabClick: () -> Unit,
     onProfileTabClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {}
 ) {
-    val greetingText = if (uiState.userName.isBlank()) "Hi" else "Hi, ${uiState.userName}"
+    val cleanName = uiState.userName.trim()
+    val greetingText = if (cleanName.isEmpty()) stringResource(R.string.reem_home_hi)
+    else stringResource(R.string.reem_home_greeting, cleanName)
+    val notificationsDescription = stringResource(R.string.reem_home_notifications)
 
     Scaffold(
         containerColor = BackgroundGray,
@@ -151,7 +183,7 @@ fun HomeScreen(
                         )
                     }
                     Text(
-                        text = "Loopit",
+                        text = stringResource(R.string.app_name),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = PurplePrimary
@@ -164,13 +196,23 @@ fun HomeScreen(
                         .shadow(2.dp, CircleShape)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable { onNotificationsClick() },
+                        .clickable { onNotificationsClick() }
+                        .semantics { contentDescription = notificationsDescription },
                     contentAlignment = Alignment.Center
                 ) {
                     BellShape(color = TextDark, modifier = Modifier.size(18.dp))
                 }
             }
 
+            if (uiState.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            }
+            uiState.errorMessage?.let { message ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(message), modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.reem_retry)) }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = greetingText,
@@ -179,7 +221,7 @@ fun HomeScreen(
                     color = TextDark
                 )
                 Text(
-                    text = "Every device recycled keeps resources in the loop.",
+                    text = stringResource(R.string.reem_home_tagline),
                     fontSize = 13.sp,
                     color = TextMuted
                 )
@@ -208,14 +250,14 @@ fun HomeScreen(
                     }
 
                     Text(
-                        text = "Identify a Device",
+                        text = stringResource(R.string.reem_home_identify),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
 
                     Text(
-                        text = "Scan or select your electronics to get safe recycling guidance.",
+                        text = stringResource(R.string.reem_home_identify_description),
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.9f),
                         lineHeight = 18.sp
@@ -233,7 +275,7 @@ fun HomeScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "Get started  →",
+                            text = stringResource(R.string.reem_home_start),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp
                         )
@@ -272,13 +314,13 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Find Collection Points",
+                                text = stringResource(R.string.reem_home_find_points),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextDark
                             )
                             Text(
-                                text = "E-waste drop-offs near you",
+                                text = stringResource(R.string.reem_home_dropoffs),
                                 fontSize = 12.sp,
                                 color = TextMuted
                             )
@@ -301,13 +343,13 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Your Progress",
+                        text = stringResource(R.string.reem_home_progress),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextDark
                     )
                     Text(
-                        text = "View Statistics",
+                        text = stringResource(R.string.reem_home_statistics),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PurplePrimary,
@@ -353,7 +395,7 @@ fun HomeScreen(
                                 color = TextDark
                             )
                             Text(
-                                text = "Devices recycled",
+                                text = stringResource(R.string.reem_home_devices),
                                 fontSize = 12.sp,
                                 color = TextMuted
                             )
@@ -392,7 +434,7 @@ fun HomeScreen(
                                 color = TextDark
                             )
                             Text(
-                                text = "Points earned",
+                                text = stringResource(R.string.reem_home_points),
                                 fontSize = 12.sp,
                                 color = TextMuted
                             )
@@ -431,7 +473,7 @@ fun HomeScreen(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "See your environmental impact",
+                            text = stringResource(R.string.reem_home_impact),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = TextDark
@@ -623,7 +665,12 @@ private fun BottomNavItem(
             else -> ProfileTabShape(color = color, modifier = Modifier.size(18.dp))
         }
         Text(
-            text = label,
+            text = stringResource(when (label) {
+                "Home" -> R.string.reem_tab_home
+                "Map" -> R.string.reem_tab_map
+                "Rewards" -> R.string.reem_tab_rewards
+                else -> R.string.reem_tab_profile
+            }),
             fontSize = 12.sp,
             color = color,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal

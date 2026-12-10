@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="reem_impact_activity">Recycling Activity</string>
+
+    <string name="reem_impact_month_count">%1$s: %2$d devices recycled</string>
+
+    <string name="reem_impact_categories">Recycled Categories</string>
+
+    <string name="reem_impact_environment">Your Environmental Impact</string>
+
+    <string name="reem_impact_devices_count">%1$d electronic devices responsibly recycled</string>
+
+    <string name="reem_impact_encouragement">Keep recycling to make a bigger impact.</string>
+
+    <string name="reem_impact_login_required">Please log in to view your impact.</string>
+
+    <string name="reem_impact_load_error">Unable to load your impact. Please try again.</string>
+
+</resources>

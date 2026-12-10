@@ -1,0 +1,20 @@
+<resources>
+
+    <!-- Profile Screen -->
+    <string name="reem_profile_default_user">User</string>
+    <string name="reem_profile_points">Points</string>
+    <string name="reem_profile_history">Recycling History</string>
+    <string name="reem_profile_impact">Your Impact</string>
+    <string name="reem_profile_settings">Account Settings</string>
+
+    <!-- Logout -->
+    <string name="reem_profile_logout_action">→ Log Out</string>
+    <string name="reem_profile_logout_title">Log out?</string>
+    <string name="reem_profile_logout_description">Your session data for this account will remain available when you sign back in.</string>
+    <string name="reem_profile_logout">Log out</string>
+
+    <!-- Status and Error Messages -->
+    <string name="reem_profile_login_required">Please log in to view your profile.</string>
+    <string name="reem_profile_load_error">Unable to load your profile. Please try again.</string>
+
+</resources>
