@@ -61,7 +61,8 @@ private val RecErrorRed = RecordRecyclingPalette.RecErrorRed
 data class RecordRecyclingUiState(
     val deviceName: String = "Smartphone",
     val collectionPoint: String = "Green Loop Recycling Center",
-    val estimatedPoints: Int = 120,
+    val estimatedPoints: Int = 0,
+    val devicePointValues: Map<String, Int> = emptyMap(),
     val isConfirmed: Boolean = false,
     val showValidationError: Boolean = false,
     val deviceOptions: List<String> = listOf(
@@ -307,7 +308,7 @@ fun RecordRecyclingScreen(
                 // Earned points
                 SummaryInfoCard(
                     label = "You earn",
-                    value = "+${uiState.estimatedPoints} points",
+                    value = "+${uiState.devicePointValues[selectedDevice] ?: uiState.estimatedPoints} points",
                     icon = Icons.Outlined.Stars,
                     iconTint = RecordRecyclingPalette.GoldAccent,
                     iconContainerColor = RecordRecyclingPalette.SoftPurpleBg,
@@ -403,7 +404,7 @@ fun RecordRecyclingScreen(
                         onConfirmRecyclingClick(
                             chosenDevice,
                             uiState.collectionPoint,
-                            uiState.estimatedPoints
+                            uiState.devicePointValues[chosenDevice] ?: uiState.estimatedPoints
                         )
                     }
                 },

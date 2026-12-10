@@ -1,19 +1,36 @@
 
 package com.example.loopit.ui.screens
 
+import com.example.loopit.R
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.loopit.ui.viewmodel.NotificationsUiState
+import com.example.loopit.ui.viewmodel.NotificationsViewModel
+import com.example.loopit.ui.viewmodel.NotificationsViewModelFactory
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -28,21 +45,60 @@ private val notificationsText = Color(0xFF20202A)
 private val notificationsMuted = Color(0xFF747584)
 private val notificationsGold = Color(0xFFDF911A)
 
+// Route owns state through its ViewModel; screen below only displays state and events.
 @Composable
-fun NotificationsScreen(
+fun NotificationsRoute(
+    userId: String?,
     onBackClick: () -> Unit
 ) {
-    var reminders by rememberSaveable {
-        mutableStateOf(true)
+    val context = LocalContext.current
+    val factory = remember(context) { NotificationsViewModelFactory(context) }
+    val viewModel: NotificationsViewModel = viewModel(factory = factory)
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(userId) { viewModel.loadPreferences(userId) }
+
+    // Android 13+ requires runtime permission. No test button is needed.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* The OS controls delivery; the user's preference stays in Room. */ }
+    LaunchedEffect(
+        uiState.isReady,
+        uiState.remindersEnabled,
+        uiState.pointsEnabled,
+        uiState.newCollectionPointsEnabled
+    ) {
+        val anyEnabled = uiState.remindersEnabled || uiState.pointsEnabled ||
+            uiState.newCollectionPointsEnabled
+        if (uiState.isReady && anyEnabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
-    var points by rememberSaveable {
-        mutableStateOf(true)
-    }
+    NotificationsScreen(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onRemindersChange = viewModel::setReminders,
+        onPointsChange = viewModel::setPoints,
+        onCollectionPointsChange = viewModel::setCollectionPoints
+    )
+}
 
-    var collectionPoints by rememberSaveable {
-        mutableStateOf(false)
-    }
+@Composable
+fun NotificationsScreen(
+    uiState: NotificationsUiState,
+    onBackClick: () -> Unit,
+    onRemindersChange: (Boolean) -> Unit = {},
+    onPointsChange: (Boolean) -> Unit = {},
+    onCollectionPointsChange: (Boolean) -> Unit = {}
+) {
+    // Finish saving before leaving so an immediate back press does not cancel a Room write.
+    BackHandler(enabled = uiState.isSaving) { }
+    val allowToggles = uiState.isReady && !uiState.isLoading && !uiState.isSaving
 
     Column(
         modifier = Modifier
@@ -60,17 +116,19 @@ fun NotificationsScreen(
         ) {
             IconButton(
                 onClick = onBackClick,
+                enabled = !uiState.isSaving,
                 modifier = Modifier.offset(x = (-12).dp)
             ) {
-                Text(
-                    text = "←",
-                    fontSize = 26.sp,
-                    color = notificationsText
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.qn_back),
+                    tint = notificationsText
                 )
             }
 
             Text(
-                text = "Notifications",
+                text = stringResource(R.string.qn_notifications_title),
+                modifier = Modifier.semantics { heading() },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = notificationsText
@@ -78,6 +136,18 @@ fun NotificationsScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+
+        if (uiState.isLoading) {
+            CircularProgressIndicator(color = notificationsPurple)
+            Spacer(Modifier.height(12.dp))
+        }
+        if (uiState.loadError) {
+            Text(
+                text = stringResource(R.string.qn_notifications_load_error),
+                color = notificationsMuted
+            )
+            Spacer(Modifier.height(12.dp))
+        }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -87,12 +157,11 @@ fun NotificationsScreen(
         ) {
             Column {
                 NotificationSetting(
-                    title = "Recycling reminders",
-                    description = "Nudges to recycle unused devices",
-                    checked = reminders,
-                    onCheckedChange = {
-                        reminders = it
-                    }
+                    title = stringResource(R.string.qn_notifications_reminders_title),
+                    description = stringResource(R.string.qn_notifications_reminders_desc),
+                    checked = uiState.remindersEnabled,
+                    enabled = allowToggles,
+                    onCheckedChange = onRemindersChange
                 )
 
                 HorizontalDivider(
@@ -101,12 +170,11 @@ fun NotificationsScreen(
                 )
 
                 NotificationSetting(
-                    title = "Points & badges",
-                    description = "When you earn points or a badge",
-                    checked = points,
-                    onCheckedChange = {
-                        points = it
-                    }
+                    title = stringResource(R.string.qn_notifications_points_title),
+                    description = stringResource(R.string.qn_notifications_points_desc),
+                    checked = uiState.pointsEnabled,
+                    enabled = allowToggles,
+                    onCheckedChange = onPointsChange
                 )
 
                 HorizontalDivider(
@@ -115,20 +183,28 @@ fun NotificationsScreen(
                 )
 
                 NotificationSetting(
-                    title = "New collection points",
-                    description = "When a point opens near you",
-                    checked = collectionPoints,
-                    onCheckedChange = {
-                        collectionPoints = it
-                    }
+                    title = stringResource(R.string.qn_notifications_collection_title),
+                    description = stringResource(R.string.qn_notifications_collection_desc),
+                    checked = uiState.newCollectionPointsEnabled,
+                    enabled = allowToggles,
+                    onCheckedChange = onCollectionPointsChange
                 )
             }
+        }
+
+        if (uiState.saveError) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.qn_notifications_save_error),
+                color = MaterialTheme.colorScheme.error
+            )
         }
 
         Spacer(Modifier.height(28.dp))
 
         Text(
-            text = "Recent",
+            text = stringResource(R.string.qn_notifications_recent),
+            modifier = Modifier.semantics { heading() },
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             color = notificationsText
@@ -136,17 +212,26 @@ fun NotificationsScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        RecentPointsCard(
-            pointsEarned = 120,
-            device = "smartphone"
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        RecentPointsCard(
-            pointsEarned = 40,
-            device = "charger"
-        )
+        if (uiState.recentActivity.isEmpty()) {
+            Text(
+                text = stringResource(R.string.qn_recent_empty),
+                fontSize = 13.sp,
+                color = notificationsMuted
+            )
+        } else {
+            uiState.recentActivity.forEachIndexed { index, event ->
+                if (index > 0) Spacer(Modifier.height(10.dp))
+                when (event) {
+                    is com.example.loopit.ui.viewmodel.RecentActivity.Recycled -> RecentPointsCard(
+                        pointsEarned = event.pointsEarned,
+                        device = event.deviceName
+                    )
+                    is com.example.loopit.ui.viewmodel.RecentActivity.Badge -> RecentBadgeCard(
+                        badgeName = event.badgeTitle
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
     }
@@ -157,6 +242,7 @@ private fun NotificationSetting(
     title: String,
     description: String,
     checked: Boolean,
+    enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -164,6 +250,7 @@ private fun NotificationSetting(
             .fillMaxWidth()
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
@@ -197,6 +284,7 @@ private fun NotificationSetting(
 
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = notificationsPurple,
@@ -214,6 +302,10 @@ private fun RecentPointsCard(
     pointsEarned: Int,
     device: String
 ) {
+    val recentPrefix = stringResource(R.string.qn_recent_prefix)
+    val recentAmount = stringResource(R.string.qn_recent_amount, pointsEarned)
+    val recentSuffix = stringResource(R.string.qn_recent_suffix, device)
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -237,6 +329,7 @@ private fun RecentPointsCard(
             ) {
                 Text(
                     text = "☆",
+                    modifier = Modifier.clearAndSetSemantics { },
                     fontSize = 25.sp,
                     color = notificationsGold
                 )
@@ -246,7 +339,8 @@ private fun RecentPointsCard(
 
             Text(
                 text = buildAnnotatedString {
-                    append("You earned ")
+                    append(recentPrefix)
+                    append(" ")
 
                     withStyle(
                         SpanStyle(
@@ -254,10 +348,11 @@ private fun RecentPointsCard(
                             color = notificationsText
                         )
                     ) {
-                        append("+$pointsEarned points")
+                        append(recentAmount)
                     }
 
-                    append(" for recycling a $device.")
+                    append(" ")
+                    append(recentSuffix)
                 },
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
@@ -265,6 +360,24 @@ private fun RecentPointsCard(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+@Composable
+private fun RecentBadgeCard(badgeName: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 1.dp
+    ) {
+        Text(
+            text = stringResource(R.string.qn_recent_badge_earned, badgeName),
+            modifier = Modifier.padding(16.dp),
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = notificationsText
+        )
     }
 }
 
@@ -277,6 +390,7 @@ private fun RecentPointsCard(
 private fun NotificationsPreview() {
     MaterialTheme {
         NotificationsScreen(
+            uiState = NotificationsUiState(isLoading = false, isReady = true),
             onBackClick = {}
         )
     }

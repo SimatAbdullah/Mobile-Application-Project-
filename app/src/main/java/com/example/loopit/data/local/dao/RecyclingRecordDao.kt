@@ -4,6 +4,15 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import com.example.loopit.data.local.entity.RecyclingRecord
+import kotlinx.coroutines.flow.Flow
+
+data class RecentRecyclingEvent(
+    val id: Int,
+    val deviceName: String,
+    val pointsEarned: Int,
+    val recycledAt: Long
+)
+
 
 @Dao
 interface RecyclingRecordDao {
@@ -12,7 +21,22 @@ interface RecyclingRecordDao {
     suspend fun getByUser(userId: String): List<RecyclingRecord>
 
     @Insert
-    suspend fun insert(record: RecyclingRecord)
+    suspend fun insert(record: RecyclingRecord): Long
+
+    @Query("""
+        SELECT r.Id AS id, d.Name AS deviceName,
+               r.pointsEarned AS pointsEarned, r.recycledAt AS recycledAt
+        FROM RecyclingRecord r
+        INNER JOIN Device d ON d.Id = r.deviceId
+        WHERE r.userId = :userId
+        ORDER BY r.recycledAt DESC, r.Id DESC
+        LIMIT 30
+    """)
+    fun observeRecent(userId: String): Flow<List<RecentRecyclingEvent>>
+
+    @Query("SELECT MAX(recycledAt) FROM RecyclingRecord WHERE userId = :userId")
+    suspend fun latestRecycledAt(userId: String): Long?
+
 
     @Query("SELECT * FROM RecyclingRecord")
     suspend fun getAll(): List<RecyclingRecord>

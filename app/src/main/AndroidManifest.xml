@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet access for interactive maps -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: permission for event-based user-visible notifications -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- User location permissions -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
