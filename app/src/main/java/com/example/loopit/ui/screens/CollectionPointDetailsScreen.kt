@@ -21,6 +21,11 @@ import com.example.loopit.domain.model.AcceptedDeviceModel
 import com.example.loopit.domain.model.CollectionPointWithDistance
 import com.example.loopit.ui.viewmodel.CollectionPointViewModel
 import java.util.Locale
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import android.content.ActivityNotFoundException
+import androidx.compose.ui.platform.LocalContext
 
 private val DetailsPrimary = Color(0xFF504DCC)
 
@@ -156,6 +161,7 @@ private fun CollectionDetailsContent(
     onRecycleClick: (Int, Int) -> Unit,
     onDirectionsClick: (Double, Double) -> Unit
 ) {
+    val context = LocalContext.current
     var showDeviceDialog by remember(point.id) {
         mutableStateOf(false)
     }
@@ -171,8 +177,14 @@ private fun CollectionDetailsContent(
             .padding(bottom = 24.dp)
     ) {
 
-        CollectionDetailsMapPlaceholder()
-
+// Display the selected collection point on the map
+        key(point.id) {
+            InteractiveMap(
+                points = listOf(point),
+                onPointClick = {},
+                focusOnSinglePoint = true
+            )
+        }
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
@@ -285,13 +297,35 @@ private fun CollectionDetailsContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedButton(
-            onClick = {
-                onDirectionsClick(
-                    point.latitude,
-                    point.longitude
-                )
-            },
+        OutlinedButton(onClick = {
+            // Create directions using the collection point coordinates
+            val uri = Uri.parse(
+                "https://www.google.com/maps/dir/?api=1" +
+                        "&destination=${point.latitude},${point.longitude}"
+            )
+
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                setPackage("com.google.android.apps.maps")
+            }
+
+            try {
+                // Open the Google Maps application
+                context.startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                // Open directions in the browser if Google Maps is unavailable
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, uri)
+                    )
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(
+                        context,
+                        "No maps or browser application available.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -383,43 +417,6 @@ private fun CollectionDetailsContent(
     }
 }
 
-@Composable
-private fun CollectionDetailsMapPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .background(
-                color = DetailsPrimary.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(16.dp)
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "📍",
-                fontSize = 32.sp
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Interactive Map",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = DetailsPrimary
-            )
-
-            Text(
-                text = "Map preview",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
 
 @Composable
 private fun AcceptedDeviceChip(

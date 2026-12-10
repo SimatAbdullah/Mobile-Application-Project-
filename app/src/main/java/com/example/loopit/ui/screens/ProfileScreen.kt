@@ -30,6 +30,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.loopit.R
+import com.example.loopit.ui.viewmodel.ProfileViewModel
+import com.example.loopit.ui.viewmodel.ProfileViewModelFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,7 +56,9 @@ data class ProfileUiState(
     val fullName: String = "",
     val email: String = "",
     val recycledDevicesCount: Int = 0,
-    val pointsCount: Int = 0
+    val pointsCount: Int = 0,
+    val isLoading: Boolean = false,
+    val errorMessage: Int? = null
 )
 
 private val PurplePrimary = Color(0xFF6B3CE9)
@@ -67,8 +78,8 @@ private fun buildInitials(fullName: String): String {
 
 @Composable
 fun ProfileRoute(
+    userId: String?,
     modifier: Modifier = Modifier,
-    uiState: ProfileUiState = ProfileUiState(),
     onHomeTabClick: () -> Unit = {},
     onMapTabClick: () -> Unit = {},
     onRewardsTabClick: () -> Unit = {},
@@ -80,6 +91,17 @@ fun ProfileRoute(
     onAccountSettingsClick: () -> Unit = {},
     onConfirmLogoutClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current.applicationContext
+    val factory = remember(context) { ProfileViewModelFactory(context) }
+    val profileViewModel: ProfileViewModel = viewModel(
+        key = "profile:${userId.orEmpty()}", factory = factory
+    )
+    val uiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(profileViewModel, userId) {
+        profileViewModel.load(userId)
+        onPauseOrDispose { profileViewModel.cancelLoad() }
+    }
+
     ProfileScreen(
         uiState = uiState,
         onHomeTabClick = onHomeTabClick,
@@ -92,7 +114,8 @@ fun ProfileRoute(
         onNotificationsClick = onNotificationsClick,
         onAccountSettingsClick = onAccountSettingsClick,
         onConfirmLogoutClick = onConfirmLogoutClick,
-        modifier = modifier
+        modifier = modifier,
+        onRetry = { profileViewModel.load(userId) }
     )
 }
 
@@ -109,11 +132,13 @@ fun ProfileScreen(
     onNotificationsClick: () -> Unit,
     onAccountSettingsClick: () -> Unit,
     onConfirmLogoutClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {}
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val displayName = uiState.fullName.ifBlank { "User" }
+    val fallbackName = stringResource(R.string.reem_profile_default_user)
+    val displayName = uiState.fullName.ifBlank { fallbackName }
     val displayEmail = uiState.email.ifBlank { "" }
     val initials = buildInitials(displayName)
 
@@ -140,7 +165,7 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Profile",
+                text = stringResource(R.string.reem_tab_profile),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark,
@@ -148,6 +173,16 @@ fun ProfileScreen(
                     .fillMaxWidth()
                     .padding(bottom = 2.dp)
             )
+
+            if (uiState.isLoading) {
+                CircularProgressIndicator(color = PurplePrimary)
+            }
+            uiState.errorMessage?.let { error ->
+                Text(text = stringResource(error), color = TextMuted)
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.reem_retry))
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -207,7 +242,7 @@ fun ProfileScreen(
                             color = PurplePrimary
                         )
                         Text(
-                            text = "Devices recycled",
+                            text = stringResource(R.string.reem_home_devices),
                             fontSize = 12.sp,
                             color = TextMuted
                         )
@@ -234,7 +269,7 @@ fun ProfileScreen(
                             color = PurplePrimary
                         )
                         Text(
-                            text = "Points",
+                            text = stringResource(R.string.reem_profile_points),
                             fontSize = 12.sp,
                             color = TextMuted
                         )
@@ -246,37 +281,37 @@ fun ProfileScreen(
 
             ProfileActionRow(
                 symbol = "↺",
-                title = "Recycling History",
+                title = stringResource(R.string.reem_profile_history),
                 onClick = onRecyclingHistoryClick
             )
 
             ProfileActionRow(
                 symbol = "▤",
-                title = "Your Impact",
+                title = stringResource(R.string.reem_profile_impact),
                 onClick = onYourImpactClick
             )
 
             ProfileActionRow(
                 symbol = "★",
-                title = "Rewards",
+                title = stringResource(R.string.reem_tab_rewards),
                 onClick = onRewardsClick
             )
 
             ProfileActionRow(
                 symbol = "✎",
-                title = "Edit Profile",
+                title = stringResource(R.string.edit_profile_title),
                 onClick = onEditProfileClick
             )
 
             ProfileActionRow(
                 symbol = "🔔",
-                title = "Notifications",
+                title = stringResource(R.string.reem_home_notifications),
                 onClick = onNotificationsClick
             )
 
             ProfileActionRow(
                 symbol = "⚙",
-                title = "Account Settings",
+                title = stringResource(R.string.reem_profile_settings),
                 onClick = onAccountSettingsClick
             )
 
@@ -295,7 +330,7 @@ fun ProfileScreen(
                 )
             ) {
                 Text(
-                    text = "→ Log Out",
+                    text = stringResource(R.string.reem_profile_logout_action),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -308,7 +343,7 @@ fun ProfileScreen(
                 containerColor = Color.White,
                 title = {
                     Text(
-                        text = "Log out?",
+                        text = stringResource(R.string.reem_profile_logout_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextDark
@@ -316,7 +351,7 @@ fun ProfileScreen(
                 },
                 text = {
                     Text(
-                        text = "Your session data for this account will remain available when you sign back in.",
+                        text = stringResource(R.string.reem_profile_logout_description),
                         fontSize = 13.sp,
                         color = TextMuted
                     )
@@ -335,7 +370,7 @@ fun ProfileScreen(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "Log out",
+                            text = stringResource(R.string.reem_profile_logout),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
                         )
@@ -344,7 +379,7 @@ fun ProfileScreen(
                 dismissButton = {
                     TextButton(onClick = { showLogoutDialog = false }) {
                         Text(
-                            text = "Cancel",
+                            text = stringResource(R.string.dalia_cancel),
                             color = TextMuted,
                             fontSize = 14.sp
                         )
@@ -433,22 +468,22 @@ private fun ProfileBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             ProfileBottomTabItem(
-                label = "Home",
+                label = stringResource(R.string.reem_tab_home),
                 isSelected = selectedTab == "Home",
                 onClick = onHomeClick
             )
             ProfileBottomTabItem(
-                label = "Map",
+                label = stringResource(R.string.reem_tab_map),
                 isSelected = selectedTab == "Map",
                 onClick = onMapClick
             )
             ProfileBottomTabItem(
-                label = "Rewards",
+                label = stringResource(R.string.reem_tab_rewards),
                 isSelected = selectedTab == "Rewards",
                 onClick = onRewardsClick
             )
             ProfileBottomTabItem(
-                label = "Profile",
+                label = stringResource(R.string.reem_tab_profile),
                 isSelected = selectedTab == "Profile",
                 onClick = onProfileClick
             )
@@ -481,12 +516,22 @@ private fun ProfileBottomTabItem(
 @Preview(showBackground = true)
 @Composable
 fun ProfileScreenPreview() {
-    ProfileRoute(
+    ProfileScreen(
         uiState = ProfileUiState(
             fullName = "User",
             email = "",
             recycledDevicesCount = 0,
             pointsCount = 0
-        )
+        ),
+        onHomeTabClick = {},
+        onMapTabClick = {},
+        onRewardsTabClick = {},
+        onRecyclingHistoryClick = {},
+        onYourImpactClick = {},
+        onRewardsClick = {},
+        onEditProfileClick = {},
+        onNotificationsClick = {},
+        onAccountSettingsClick = {},
+        onConfirmLogoutClick = {}
     )
 }
