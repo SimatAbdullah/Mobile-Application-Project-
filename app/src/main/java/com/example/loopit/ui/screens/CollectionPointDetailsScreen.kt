@@ -26,6 +26,8 @@ import android.net.Uri
 import android.widget.Toast
 import android.content.ActivityNotFoundException
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 
 private val DetailsPrimary = Color(0xFF504DCC)
 
@@ -92,7 +94,7 @@ fun CollectionPointDetailsScreen(
                                 )
                             }
                         ) {
-                            Text("Try Again")
+                            Text(stringResource(R.string.collection_map_retry))
                         }
                     }
                 }
@@ -111,7 +113,7 @@ fun CollectionPointDetailsScreen(
                             onDirectionsClick = onDirectionsClick
                         )
                     } else {
-                        Text("Collection point not found.")
+                        Text(stringResource(R.string.collection_details_not_found))
                     }
                 }
             }
@@ -140,7 +142,7 @@ private fun CollectionDetailsHeader(
         }
 
         Text(
-            text = "Collection Point Details",
+            text = stringResource(R.string.collection_details_title),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
@@ -214,8 +216,12 @@ private fun CollectionDetailsContent(
 
         Text(
             text = point.distanceKm?.let {
-                String.format(Locale.US, "%.1f km away", it)
-            } ?: "Distance unavailable",
+                String.format(
+                    Locale.US,
+                    stringResource(R.string.collection_distance),
+                    it
+                )
+            } ?: stringResource(R.string.collection_distance_unavailable),
             color = DetailsPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium
@@ -228,7 +234,7 @@ private fun CollectionDetailsContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Accepted Devices",
+            text = stringResource(R.string.collection_details_accepted_devices),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
@@ -236,8 +242,7 @@ private fun CollectionDetailsContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         if (point.acceptedDevices.isEmpty()) {
-            Text("No accepted devices available.")
-        } else {
+            Text(stringResource(R.string.collection_details_no_devices))        } else {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -289,7 +294,7 @@ private fun CollectionDetailsContent(
             )
         ) {
             Text(
-                text = "Recycle Here",
+                text = stringResource(R.string.collection_details_recycle),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -320,7 +325,7 @@ private fun CollectionDetailsContent(
                 } catch (e: ActivityNotFoundException) {
                     Toast.makeText(
                         context,
-                        "No maps or browser application available.",
+                        R.string.collection_details_no_maps_app,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -339,7 +344,7 @@ private fun CollectionDetailsContent(
             )
         ) {
             Text(
-                text = "Get Directions",
+                text = stringResource(R.string.collection_details_directions),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -353,11 +358,13 @@ private fun CollectionDetailsContent(
                 showUnsupportedDeviceDialog = false
             },
             title = {
-                Text("Device Not Accepted")
-            },
+                Text(stringResource(R.string.collection_details_device_not_accepted))            },
             text = {
                 Text(
-                    "This collection point does not accept $selectedDeviceType. Please choose another collection point."
+                    stringResource(
+                        R.string.collection_details_unsupported_message,
+                        selectedDeviceType.orEmpty()
+                    )
                 )
             },
             confirmButton = {
@@ -367,7 +374,7 @@ private fun CollectionDetailsContent(
                     }
                 ) {
                     Text(
-                        text = "OK",
+                        text = stringResource(R.string.collection_details_ok),
                         color = DetailsPrimary
                     )
                 }
@@ -380,8 +387,7 @@ private fun CollectionDetailsContent(
                 showDeviceDialog = false
             },
             title = {
-                Text("Select a Device")
-            },
+                Text(stringResource(R.string.collection_details_select_device))            },
             text = {
                 Column {
                     point.acceptedDevices.forEach { device ->
@@ -410,8 +416,7 @@ private fun CollectionDetailsContent(
                         showDeviceDialog = false
                     }
                 ) {
-                    Text("Cancel")
-                }
+                    Text(stringResource(R.string.collection_details_cancel))                }
             }
         )
     }
