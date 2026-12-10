@@ -10,6 +10,7 @@ data class CompletedRecycling(
     val pointsEarned: Int,
     val recordId: Long,
     val newlyEarnedBadges: List<String>,
+    val recycledAt: Long,
     val pointsNotificationsEnabled: Boolean
 )
 
@@ -18,7 +19,8 @@ class RecyclingCompletionService(private val database: LoopitDatabase) {
     suspend fun complete(
         userId: String,
         deviceId: Int,
-        collectionPointId: Int
+        collectionPointId: Int,
+        recycledAt: Long = System.currentTimeMillis()
     ): CompletedRecycling = database.withTransaction {
         require(userId.isNotBlank()) { "Please sign in to record recycling." }
         val user = database.userDao().getById(userId)
@@ -37,7 +39,7 @@ class RecyclingCompletionService(private val database: LoopitDatabase) {
             deviceId = device.id,
             collectionPointId = point.id,
             pointsEarned = device.pointValue,
-            recycledAt = System.currentTimeMillis()
+            recycledAt = recycledAt
         )
         val insertedId = database.recyclingRecordDao().insert(record)
 
@@ -61,6 +63,7 @@ class RecyclingCompletionService(private val database: LoopitDatabase) {
             pointsEarned = device.pointValue,
             recordId = insertedId,
             newlyEarnedBadges = newlyInserted.map { it.title },
+            recycledAt = record.recycledAt,
             pointsNotificationsEnabled = user.pointNotifEnabled
         )
     }

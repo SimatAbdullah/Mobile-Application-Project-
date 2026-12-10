@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Titles & Headers -->
+    <string name="record_recycling_title">Record Recycling</string>
+    <string name="record_recycling_subtitle">Confirm once you\'ve dropped off your device</string>
+    <string name="recycling_confirmation_title">Recycling recorded!</string>
+    <string name="recycling_confirmation_subtitle">Your %1$s has been added to your history.</string>
+    <string name="recycling_history_title">Recycling History</string>
+
+    <!-- Labels & Badges -->
+    <string name="label_device">Device</string>
+    <string name="label_select_device">Select device</string>
+    <string name="label_choose">Choose</string>
+    <string name="label_collection_point">Collection point</string>
+    <string name="label_you_earn">You earn</string>
+    <string name="label_loading">Loading...</string>
+    <string name="label_saving">Saving...</string>
+    <string name="label_points_earned">+%1$d points earned</string>
+    <string name="label_earn_points_value">+%1$d points</string>
+    <string name="label_points_plus">+%1$d</string>
+    <string name="label_devices_recycled">%1$d devices recycled</string>
+    <string name="label_total_points">%1$d points</string>
+    <string name="label_confirm_dropoff">I confirm that I have dropped off this device at the selected collection point</string>
+
+    <!-- Buttons & Content Descriptions -->
+    <string name="action_confirm_recycling">Confirm Recycling</string>
+    <string name="action_view_history">View History</string>
+    <string name="action_view_rewards">View Rewards</string>
+    <string name="action_back_to_home">Back to Home</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_success">Success</string>
+    <string name="cd_empty_history">No history</string>
+    <string name="cd_device_icon">Device icon</string>
+
+    <!-- Empty & Error States -->
+    <string name="empty_history_title">No recycling history yet</string>
+    <string name="empty_history_subtitle">Your recorded device drop-offs will appear here.</string>
+    <string name="error_select_device">Please select a device from the list.</string>
+    <string name="error_confirm_dropoff">Please confirm that you have dropped off the device first.</string>
+    <string name="error_not_logged_in">Please sign in before recording recycling.</string>
+    <string name="error_device_not_found">Selected device could not be found.</string>
+    <string name="error_point_not_found">Selected collection point could not be found.</string>
+    <string name="error_device_not_accepted">This collection point does not accept the selected device.</string>
+    <string name="error_load_details">Unable to load recycling details right now.</string>
+    <string name="error_save_record">Unable to save recycling record. Please try again.</string>
+    <string name="error_load_history">Unable to load recycling history right now.</string>
+    <string name="msg_record_details_unavailable">Record details are not available yet</string>
+    <string name="msg_invalid_recycling_params">Invalid collection point or device</string>
+</resources>

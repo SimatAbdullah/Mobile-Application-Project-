@@ -26,8 +26,6 @@ import androidx.compose.material.icons.outlined.TabletMac
 import androidx.compose.material.icons.outlined.DevicesOther
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
-import androidx.compose.ui.res.stringResource
-import com.example.loopit.R
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,14 +35,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.loopit.R
+import com.example.loopit.ui.viewmodel.RecyclingErrorCode
+import com.example.loopit.ui.viewmodel.RecyclingViewModel
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+
 
 val PrimaryPurple = Color(0xFF504DCC)
 val SoftPurpleBg = Color(0xFFEEEDFC)
@@ -66,6 +75,7 @@ data class RecyclingRecordItem(
     val deviceName: String,
     val collectionPoint: String,
     val pointsEarned: Int,
+    val recycledAt: Long = 0L,
     val deviceType: RecycledDeviceType = RecycledDeviceType.SMARTPHONE
 )
 
@@ -73,56 +83,96 @@ data class RecyclingHistoryUiState(
     val totalDevices: Int = 0,
     val totalPoints: Int = 0,
     val isLoading: Boolean = false,
+    val errorMessage: String? = null,
     val loadError: Boolean = false,
     val records: List<RecyclingRecordItem> = emptyList()
 )
 
-fun defaultHistoryRecords(): List<RecyclingRecordItem> = listOf(
-    RecyclingRecordItem(
-        id = "1",
-        deviceName = "Smartphone",
-        collectionPoint = "Green Loop Recycling Center",
-        pointsEarned = 120,
-        deviceType = RecycledDeviceType.SMARTPHONE
-    ),
-    RecyclingRecordItem(
-        id = "2",
-        deviceName = "Smartphone",
-        collectionPoint = "Green Loop Recycling Center",
-        pointsEarned = 120,
-        deviceType = RecycledDeviceType.SMARTPHONE
-    ),
-    RecyclingRecordItem(
-        id = "3",
-        deviceName = "Charger",
-        collectionPoint = "City Waste Collection Drop",
-        pointsEarned = 40,
-        deviceType = RecycledDeviceType.CHARGER
-    ),
-    RecyclingRecordItem(
-        id = "4",
-        deviceName = "Laptop",
-        collectionPoint = "District Collection Hub",
-        pointsEarned = 200,
-        deviceType = RecycledDeviceType.LAPTOP
-    ),
-    RecyclingRecordItem(
-        id = "5",
-        deviceName = "Accessories",
-        collectionPoint = "Green Loop Recycling Center",
-        pointsEarned = 30,
-        deviceType = RecycledDeviceType.ACCESSORIES
+fun mapIconNameToDeviceType(iconName: String): RecycledDeviceType {
+    return when (iconName.trim().lowercase()) {
+        "charger", "battery", "charging" -> RecycledDeviceType.CHARGER
+        "laptop", "mac", "pc" -> RecycledDeviceType.LAPTOP
+        "tablet", "tabletmac" -> RecycledDeviceType.TABLET
+        "accessories", "headphones", "audio", "cable" -> RecycledDeviceType.ACCESSORIES
+        "smartphone", "phone", "phoneandroid" -> RecycledDeviceType.SMARTPHONE
+        else -> RecycledDeviceType.OTHER
+    }
+}
+private fun formatRecycledDate(timestampMillis: Long): String {
+    if (timestampMillis <= 0L) return ""
+    val formatter = DateFormat.getDateTimeInstance(
+        DateFormat.MEDIUM,
+        DateFormat.SHORT,
+        Locale.getDefault()
     )
-)
+    return formatter.format(Date(timestampMillis))
+}
+
+@Composable
+fun RecyclingHistoryRoute(
+    userId: String?,
+    recyclingViewModel: RecyclingViewModel,
+    onBackClick: () -> Unit = {},
+    onItemClick: (RecyclingRecordItem) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val vmState by recyclingViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(userId) {
+        recyclingViewModel.loadHistoryAndStats(userId)
+    }
+
+    val sortedRecords = vmState.historyItems
+        .sortedByDescending { it.recycledAt }
+        .map { item ->
+            RecyclingRecordItem(
+                id = item.id,
+                deviceName = item.deviceName,
+                collectionPoint = item.collectionPoint,
+                pointsEarned = item.pointsEarned,
+                recycledAt = item.recycledAt,
+                deviceType = mapIconNameToDeviceType(item.deviceName)
+            )
+        }
+
+    val computedCount = if (sortedRecords.isNotEmpty()) sortedRecords.size else vmState.totalDevices
+    val computedPoints = if (sortedRecords.isNotEmpty()) {
+        sortedRecords.sumOf { it.pointsEarned }
+    } else {
+        vmState.totalPoints
+    }
+
+    val errorMessage = vmState.historyErrorCode?.let { code ->
+        when (code) {
+            RecyclingErrorCode.NOT_SIGNED_IN -> stringResource(R.string.error_not_logged_in)
+            else -> stringResource(R.string.error_load_history)
+        }
+    }
+
+    RecyclingHistoryScreen(
+        uiState = RecyclingHistoryUiState(
+            totalDevices = computedCount,
+            totalPoints = computedPoints,
+            isLoading = vmState.isHistoryLoading,
+            errorMessage = errorMessage,
+            loadError = errorMessage != null,
+            records = sortedRecords
+        ),
+        onBackClick = onBackClick,
+        onRetry = { recyclingViewModel.loadHistoryAndStats(userId) },
+        onItemClick = onItemClick,
+        modifier = modifier
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecyclingHistoryScreen(
-    modifier: Modifier = Modifier,
     uiState: RecyclingHistoryUiState = RecyclingHistoryUiState(),
-    onBackClick: () -> Unit = {},
     onRetry: () -> Unit = {},
+    onBackClick: () -> Unit = {},
     onItemClick: (RecyclingRecordItem) -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -130,7 +180,7 @@ fun RecyclingHistoryScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Recycling History",
+                        text = stringResource(R.string.recycling_history_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -139,7 +189,7 @@ fun RecyclingHistoryScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 }
@@ -159,12 +209,12 @@ fun RecyclingHistoryScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${uiState.totalDevices} devices recycled",
+                    text = stringResource(R.string.label_devices_recycled, uiState.totalDevices),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "${uiState.totalPoints} points",
+                    text = stringResource(R.string.label_total_points, uiState.totalPoints),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryPurple
@@ -182,16 +232,20 @@ fun RecyclingHistoryScreen(
                     }
                 }
 
-                uiState.loadError -> {
+                uiState.loadError || uiState.errorMessage != null -> {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(text = stringResource(R.string.qn_history_load_error))
+                        Text(
+                            text = uiState.errorMessage
+                                ?: stringResource(R.string.qn_history_load_error),
+                            color = MaterialTheme.colorScheme.error
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(onClick = onRetry) {
-                            Text(text = stringResource(R.string.qn_retry))
+                            Text(stringResource(R.string.qn_retry))
                         }
                     }
                 }
@@ -206,19 +260,19 @@ fun RecyclingHistoryScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.History,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.cd_empty_history),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "No recycling history yet",
+                            text = stringResource(R.string.empty_history_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Your recorded device drop-offs will appear here.",
+                            text = stringResource(R.string.empty_history_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -252,6 +306,8 @@ private fun RecyclingHistoryCard(
     item: RecyclingRecordItem,
     onClick: () -> Unit
 ) {
+    val formattedDate = formatRecycledDate(item.recycledAt)
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -304,6 +360,15 @@ private fun RecyclingHistoryCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (formattedDate.isNotBlank()) {
+                    Text(
+                        text = formattedDate,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -313,7 +378,7 @@ private fun RecyclingHistoryCard(
                 color = SoftGoldBg
             ) {
                 Text(
-                    text = "+${item.pointsEarned}",
+                    text = stringResource(R.string.label_points_plus, item.pointsEarned),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = GoldAccent,
@@ -328,8 +393,8 @@ private fun deviceTypeIcon(type: RecycledDeviceType): ImageVector = when (type) 
     RecycledDeviceType.SMARTPHONE -> Icons.Outlined.PhoneAndroid
     RecycledDeviceType.CHARGER -> Icons.Outlined.BatteryChargingFull
     RecycledDeviceType.LAPTOP -> Icons.Outlined.LaptopMac
-    RecycledDeviceType.TABLET -> Icons.Outlined.TabletMac
     RecycledDeviceType.ACCESSORIES -> Icons.Outlined.Headphones
+    RecycledDeviceType.TABLET -> Icons.Outlined.TabletMac
     RecycledDeviceType.OTHER -> Icons.Outlined.DevicesOther
 }
 
@@ -339,7 +404,26 @@ private fun RecyclingHistoryScreenPreview() {
     MaterialTheme {
         RecyclingHistoryScreen(
             uiState = RecyclingHistoryUiState(
-                totalDevices = 5, totalPoints = 510, records = defaultHistoryRecords()
+                totalDevices = 2,
+                totalPoints = 320,
+                records = listOf(
+                    RecyclingRecordItem(
+                        id = "1",
+                        deviceName = "Laptop",
+                        collectionPoint = "District Collection Hub",
+                        pointsEarned = 200,
+                        recycledAt = 1765380000000L,
+                        deviceType = RecycledDeviceType.LAPTOP
+                    ),
+                    RecyclingRecordItem(
+                        id = "2",
+                        deviceName = "Smartphone",
+                        collectionPoint = "Green Loop Recycling Center",
+                        pointsEarned = 120,
+                        recycledAt = 1765293600000L,
+                        deviceType = RecycledDeviceType.SMARTPHONE
+                    )
+                )
             )
         )
     }
