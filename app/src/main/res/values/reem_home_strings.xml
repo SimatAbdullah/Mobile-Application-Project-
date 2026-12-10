@@ -1,0 +1,23 @@
+<resources>
+    <string name="reem_home_hi">Hi</string>
+    <string name="reem_home_greeting">Hi, %1$s</string>
+    <string name="reem_home_notifications">Notifications</string>
+    <string name="reem_home_tagline">Every device recycled keeps resources in the loop.</string>
+    <string name="reem_home_identify">Identify a Device</string>
+    <string name="reem_home_identify_description">Scan or select your electronics to get safe recycling guidance.</string>
+    <string name="reem_home_start">Get started →</string>
+    <string name="reem_home_find_points">Find Collection Points</string>
+    <string name="reem_home_dropoffs">E-waste drop-offs near you</string>
+    <string name="reem_home_progress">Your Progress</string>
+    <string name="reem_home_statistics">View Statistics</string>
+    <string name="reem_home_devices">Devices recycled</string>
+    <string name="reem_home_points">Points earned</string>
+    <string name="reem_home_impact">See your environmental impact</string>
+    <string name="reem_home_login_required">Please log in to view your dashboard.</string>
+    <string name="reem_home_load_error">Unable to load your data. Please try again.</string>
+    <string name="reem_retry">Retry</string>
+    <string name="reem_tab_home">Home</string>
+    <string name="reem_tab_map">Map</string>
+    <string name="reem_tab_rewards">Rewards</string>
+    <string name="reem_tab_profile">Profile</string>
+</resources>
