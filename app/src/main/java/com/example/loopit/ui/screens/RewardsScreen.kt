@@ -155,7 +155,7 @@ fun RewardsScreen(
     Scaffold(
         containerColor = BackgroundGray,
         bottomBar = {
-            RewardsBottomBar(
+            LoopitBottomBar(
                 selectedTab = "Rewards",
                 onHomeClick = onHomeTabClick,
                 onMapClick = onMapTabClick,
@@ -165,13 +165,17 @@ fun RewardsScreen(
         },
         modifier = modifier
     ) { innerPadding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 16.dp,
+                    bottom = 32.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
@@ -571,90 +575,6 @@ fun RewardsScreen(
                     }
             }
         }
-    }
-}
-
-// Bottom navigation bar
-@Composable
-private fun RewardsBottomBar(
-    selectedTab: String,
-    onHomeClick: () -> Unit,
-    onMapClick: () -> Unit,
-    onRewardsClick: () -> Unit,
-    onProfileClick: () -> Unit
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    vertical = 10.dp,
-                    horizontal = 12.dp
-                ),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RewardsBottomTabItem(
-                label = "Home",
-                isSelected = selectedTab == "Home",
-                onClick = onHomeClick
-            )
-
-            RewardsBottomTabItem(
-                label = "Map",
-                isSelected = selectedTab == "Map",
-                onClick = onMapClick
-            )
-
-            RewardsBottomTabItem(
-                label = "Rewards",
-                isSelected = selectedTab == "Rewards",
-                onClick = onRewardsClick
-            )
-
-            RewardsBottomTabItem(
-                label = "Profile",
-                isSelected = selectedTab == "Profile",
-                onClick = onProfileClick
-            )
-        }
-    }
-}
-
-// Individual bottom navigation tab
-@Composable
-private fun RewardsBottomTabItem(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .clickable { onClick() }
-            .padding(
-                horizontal = 10.dp,
-                vertical = 4.dp
-            )
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            color = if (isSelected) {
-                PurplePrimary
-            } else {
-                TextMuted
-            },
-            fontWeight = if (isSelected) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Normal
-            }
-        )
     }
 }
 
