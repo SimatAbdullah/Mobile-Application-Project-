@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 
 private val PurplePrimary = Color(0xFF6B3CE9)
 private val PurpleDark = Color(0xFF5328C7)
@@ -180,8 +182,7 @@ fun RewardsScreen(
         ) {
 
             Text(
-                text = "Rewards",
-                fontSize = 19.sp,
+                text = stringResource(R.string.rewards_title),                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
             )
@@ -214,8 +215,7 @@ fun RewardsScreen(
 
                 TextButton(onClick = onRetry) {
                     Text(
-                        text = "Try again",
-                        color = PurplePrimary
+                        text = stringResource(R.string.rewards_retry),                        color = PurplePrimary
                     )
                 }
 
@@ -227,8 +227,8 @@ fun RewardsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "POINTS",
-                    fontSize = 11.sp,
+
+                    text = stringResource(R.string.rewards_points),                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextMuted,
                     letterSpacing = 0.6.sp
@@ -268,8 +268,7 @@ fun RewardsScreen(
                         }
 
                         Text(
-                            text = "Total points",
-                            fontSize = 12.sp,
+                            text = stringResource(R.string.rewards_total_points),                            fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.85f)
                         )
 
@@ -288,8 +287,7 @@ fun RewardsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Recent earnings",
-                    fontSize = 14.sp,
+                    text = stringResource(R.string.rewards_recent_earnings),                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextDark
                 )
@@ -307,8 +305,7 @@ fun RewardsScreen(
                         )
                     ) {
                         Text(
-                            text = "No recent point earnings for this account yet.",
-                            fontSize = 12.sp,
+                            text = stringResource(R.string.rewards_no_earnings),                            fontSize = 12.sp,
                             color = TextMuted,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -383,8 +380,10 @@ fun RewardsScreen(
                                 }
 
                                 Text(
-                                    text = "+${item.pointsEarned}",
-                                    fontSize = 13.sp,
+                                    text = stringResource(
+                                        R.string.rewards_earned_points,
+                                        item.pointsEarned
+                                    ),                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = PurplePrimary
                                 )
@@ -399,8 +398,7 @@ fun RewardsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "BADGES",
-                    fontSize = 11.sp,
+                    text = stringResource(R.string.rewards_badges),                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextMuted,
                     letterSpacing = 0.6.sp
@@ -454,9 +452,9 @@ fun RewardsScreen(
 
                             Text(
                                 text = if (badge.isEarned) {
-                                    "Earned"
+                                    stringResource(R.string.rewards_badge_earned)
                                 } else {
-                                    "Locked"
+                                    stringResource(R.string.rewards_badge_locked)
                                 },
                                 fontSize = 10.sp,
                                 color = if (badge.isEarned) {
@@ -476,7 +474,7 @@ fun RewardsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "CHALLENGES",
+                    text = stringResource(R.string.rewards_challenges),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextMuted,
@@ -530,7 +528,11 @@ fun RewardsScreen(
                                     )
 
                                     Text(
-                                        text = "$safeCurrent/$safeTarget",
+                                        text = stringResource(
+                                            R.string.rewards_challenge_progress,
+                                            safeCurrent,
+                                            safeTarget
+                                        ),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextMuted
@@ -540,9 +542,15 @@ fun RewardsScreen(
                                 // Display challenge bonus points and completion status
                                 Text(
                                     text = if (challenge.isCompleted) {
-                                        "Completed · +${challenge.bonusPoints} pts"
+                                        stringResource(
+                                            R.string.rewards_challenge_completed,
+                                            challenge.bonusPoints
+                                        )
                                     } else {
-                                        "+${challenge.bonusPoints} pts reward"
+                                        stringResource(
+                                            R.string.rewards_challenge_bonus,
+                                            challenge.bonusPoints
+                                        )
                                     },
                                     fontSize = 11.sp,
                                     color = if (challenge.isCompleted) {

@@ -201,4 +201,48 @@
     <string name="qn_recycling_points_load_error">Could not load device points. Return and try again.</string>
     <string name="qn_recycling_saving">Saving...</string>
     <string name="qn_recycling_confirm">Confirm Recycling</string>
+    <!-- Rewards Screen -->
+    <string name="rewards_title">Rewards</string>
+    <string name="rewards_retry">Try again</string>
+    <string name="rewards_points">POINTS</string>
+    <string name="rewards_total_points">Total points</string>
+    <string name="rewards_recent_earnings">Recent earnings</string>
+    <string name="rewards_no_earnings">No recent point earnings for this account yet.</string>
+    <string name="rewards_earned_points">+%1$d</string>
+    <string name="rewards_badges">BADGES</string>
+    <string name="rewards_badge_earned">Earned</string>
+    <string name="rewards_badge_locked">Locked</string>
+    <string name="rewards_challenges">CHALLENGES</string>
+    <string name="rewards_challenge_progress">%1$d/%2$d</string>
+    <string name="rewards_challenge_completed">Completed · +%1$d pts</string>
+    <string name="rewards_challenge_bonus">+%1$d pts reward</string>
+
+    <!-- Collection Map Screen -->
+    <string name="collection_map_title">Collection Points</string>
+    <string name="collection_map_search">Search a location</string>
+    <string name="collection_map_all_devices">All Devices</string>
+    <string name="collection_map_nearby">%1$d points nearby</string>
+    <string name="collection_map_retry">Try Again</string>
+    <string name="collection_map_no_points">No collection points found.</string>
+    <string name="collection_map_preview">Interactive Map</string>
+    <string name="collection_distance">%.1f km away</string>
+    <string name="collection_distance_unavailable">Distance unavailable</string>
+    <string name="collection_devices_unavailable">Accepted devices unavailable</string>
+    <string name="collection_map_home">Home</string>
+    <string name="collection_map_tab">Map</string>
+    <string name="collection_map_profile">Profile</string>
+    <string name="collection_more_devices">+%1$d</string>
+    <!-- Collection Point Details Screen -->
+    <string name="collection_details_title">Collection Point Details</string>
+    <string name="collection_details_not_found">Collection point not found.</string>
+    <string name="collection_details_accepted_devices">Accepted Devices</string>
+    <string name="collection_details_no_devices">No accepted devices available.</string>
+    <string name="collection_details_recycle">Recycle Here</string>
+    <string name="collection_details_directions">Get Directions</string>
+    <string name="collection_details_no_maps_app">No maps or browser application available.</string>
+    <string name="collection_details_device_not_accepted">Device Not Accepted</string>
+    <string name="collection_details_unsupported_message">This collection point does not accept %1$s. Please choose another collection point.</string>
+    <string name="collection_details_ok">OK</string>
+    <string name="collection_details_select_device">Select a Device</string>
+    <string name="collection_details_cancel">Cancel</string>
 </resources>
