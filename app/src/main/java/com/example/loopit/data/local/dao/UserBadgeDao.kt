@@ -31,5 +31,5 @@ interface UserBadgeDao {
     fun observeRecent(userId: String): Flow<List<RecentBadgeEvent>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(userBadge: UserBadge)
+    suspend fun insert(userBadge: UserBadge): Long
 }

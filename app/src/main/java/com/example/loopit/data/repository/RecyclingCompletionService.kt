@@ -17,18 +17,20 @@ data class CompletedRecycling(
 class RecyclingCompletionService(private val database: LoopitDatabase) {
     suspend fun complete(
         userId: String,
-        deviceName: String,
-        collectionPointName: String
+        deviceId: Int,
+        collectionPointId: Int
     ): CompletedRecycling = database.withTransaction {
         require(userId.isNotBlank()) { "Please sign in to record recycling." }
         val user = database.userDao().getById(userId)
             ?: error("The signed-in account could not be found.")
-        val device = database.deviceDao().getAll()
-            .firstOrNull { it.name.equals(deviceName, ignoreCase = true) }
-            ?: error("The selected device could not be found.")
-        val point = database.collectionPointDao().getAll()
-            .firstOrNull { it.name == collectionPointName }
+        val point = database.collectionPointDao().getById(collectionPointId)
             ?: error("The collection point could not be found.")
+
+        // Validate against the actual center-device relation inside the transaction.
+        val device = database.collectionPointDeviceDao()
+            .getDevicesByCollectionPoint(point.id)
+            .firstOrNull { it.id == deviceId }
+            ?: error("The selected collection point does not accept this device.")
 
         val record = RecyclingRecord(
             userId = user.id,
@@ -45,20 +47,20 @@ class RecyclingCompletionService(private val database: LoopitDatabase) {
         val unlocked = database.badgeDao().getAll().filter {
             it.requiredDevices <= count && it.id !in previouslyEarned
         }
-        unlocked.forEach { badge ->
+        val newlyInserted = unlocked.filter { badge ->
             database.userBadgeDao().insert(
                 UserBadge(
                     userId = user.id,
                     badgeId = badge.id,
                     earnedAt = System.currentTimeMillis()
                 )
-            )
+            ) != -1L
         }
         CompletedRecycling(
             deviceName = device.name,
             pointsEarned = device.pointValue,
             recordId = insertedId,
-            newlyEarnedBadges = unlocked.map { it.title },
+            newlyEarnedBadges = newlyInserted.map { it.title },
             pointsNotificationsEnabled = user.pointNotifEnabled
         )
     }

@@ -3,6 +3,7 @@ package com.example.loopit.ui.screens
 
 import com.example.loopit.R
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +25,7 @@ import com.example.loopit.ui.viewmodel.NotificationsViewModel
 import com.example.loopit.ui.viewmodel.NotificationsViewModelFactory
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,27 +56,38 @@ fun NotificationsRoute(
     val context = LocalContext.current
     val factory = remember(context) { NotificationsViewModelFactory(context) }
     val viewModel: NotificationsViewModel = viewModel(factory = factory)
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(userId) { viewModel.loadPreferences(userId) }
 
-    // Android 13+ requires runtime permission. No test button is needed.
+    // Request at most once automatically, then explain how to enable it in Settings.
+    val permissionPrefs = remember(context) {
+        context.getSharedPreferences("loopit_notification_permission", Context.MODE_PRIVATE)
+    }
+    var permissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var permissionPrompted by remember {
+        mutableStateOf(permissionPrefs.getBoolean("prompted", false))
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* The OS controls delivery; the user's preference stays in Room. */ }
+    ) { granted -> permissionGranted = granted }
     LaunchedEffect(
-        uiState.isReady,
-        uiState.remindersEnabled,
-        uiState.pointsEnabled,
-        uiState.newCollectionPointsEnabled
+        userId, uiState.isReady, uiState.remindersEnabled,
+        uiState.pointsEnabled, uiState.newCollectionPointsEnabled
     ) {
         val anyEnabled = uiState.remindersEnabled || uiState.pointsEnabled ||
             uiState.newCollectionPointsEnabled
         if (uiState.isReady && anyEnabled &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+            !permissionGranted && !permissionPrompted
         ) {
+            permissionPrompted = true
+            permissionPrefs.edit().putBoolean("prompted", true).apply()
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -84,7 +97,11 @@ fun NotificationsRoute(
         onBackClick = onBackClick,
         onRemindersChange = viewModel::setReminders,
         onPointsChange = viewModel::setPoints,
-        onCollectionPointsChange = viewModel::setCollectionPoints
+        onCollectionPointsChange = viewModel::setCollectionPoints,
+        onRetryRecent = viewModel::retryRecent,
+        onRetryLoad = viewModel::retryLoad,
+        permissionNeedsAttention = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !permissionGranted && permissionPrompted
     )
 }
 
@@ -94,7 +111,10 @@ fun NotificationsScreen(
     onBackClick: () -> Unit,
     onRemindersChange: (Boolean) -> Unit = {},
     onPointsChange: (Boolean) -> Unit = {},
-    onCollectionPointsChange: (Boolean) -> Unit = {}
+    onCollectionPointsChange: (Boolean) -> Unit = {},
+    onRetryRecent: () -> Unit = {},
+    onRetryLoad: () -> Unit = {},
+    permissionNeedsAttention: Boolean = false
 ) {
     // Finish saving before leaving so an immediate back press does not cancel a Room write.
     BackHandler(enabled = uiState.isSaving) { }
@@ -146,6 +166,9 @@ fun NotificationsScreen(
                 text = stringResource(R.string.qn_notifications_load_error),
                 color = notificationsMuted
             )
+            TextButton(onClick = onRetryLoad) {
+                Text(stringResource(R.string.qn_retry))
+            }
             Spacer(Modifier.height(12.dp))
         }
 
@@ -199,6 +222,21 @@ fun NotificationsScreen(
                 color = MaterialTheme.colorScheme.error
             )
         }
+        if (uiState.reminderError) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.qn_notifications_reminder_error),
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+        if (permissionNeedsAttention) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.qn_notifications_permission_guidance),
+                color = notificationsMuted,
+                fontSize = 12.sp
+            )
+        }
 
         Spacer(Modifier.height(28.dp))
 
@@ -212,7 +250,20 @@ fun NotificationsScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        if (uiState.recentActivity.isEmpty()) {
+        if (uiState.isLoading || uiState.recentLoading) {
+            CircularProgressIndicator(color = notificationsPurple)
+        } else if (uiState.loadError || uiState.recentError) {
+            Text(
+                text = stringResource(R.string.qn_recent_load_error),
+                fontSize = 13.sp,
+                color = notificationsMuted
+            )
+            if (uiState.recentError && uiState.isReady) {
+                TextButton(onClick = onRetryRecent) {
+                    Text(stringResource(R.string.qn_retry))
+                }
+            }
+        } else if (uiState.recentActivity.isEmpty()) {
             Text(
                 text = stringResource(R.string.qn_recent_empty),
                 fontSize = 13.sp,
@@ -390,7 +441,7 @@ private fun RecentBadgeCard(badgeName: String) {
 private fun NotificationsPreview() {
     MaterialTheme {
         NotificationsScreen(
-            uiState = NotificationsUiState(isLoading = false, isReady = true),
+            uiState = NotificationsUiState(isLoading = false, isReady = true, recentLoading = false),
             onBackClick = {}
         )
     }

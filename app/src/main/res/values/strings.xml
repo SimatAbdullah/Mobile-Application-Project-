@@ -160,7 +160,7 @@
     <string name="qn_notifications_points_title">Points &amp; badges</string>
     <string name="qn_notifications_points_desc">When you earn points or a badge</string>
     <string name="qn_notifications_collection_title">New collection points</string>
-    <string name="qn_notifications_collection_desc">When a point opens near you</string>
+    <string name="qn_notifications_collection_desc">When a new collection point is added to Loopit</string>
     <string name="qn_notifications_recent">Recent</string>
     <string name="qn_recent_smartphone">smartphone</string>
     <string name="qn_recent_charger">charger</string>
@@ -172,19 +172,13 @@
     <string name="qn_account_change_password">Change Password</string>
     <string name="qn_account_logout">Log Out</string>
 
-    <string name="qn_notifications_load_error">Log in to manage your notification settings.</string>
+    <string name="qn_notifications_load_error">Could not load notification settings. Check your account and try again.</string>
     <string name="qn_notifications_save_error">Could not save your preference. Please try again.</string>
-    <!-- Manual local notification test (no automatic scheduling) -->
-    <string name="qn_notifications_test_button">Send Test Notification</string>
-    <string name="qn_notifications_test_hint">Sends one test notification to this device. It does not schedule reminders.</string>
-    <string name="qn_notifications_test_title">Loopit test notification</string>
-    <string name="qn_notifications_test_message">Notifications are working on this device!</string>
-    <string name="qn_notifications_test_channel">Loopit test alerts</string>
-    <string name="qn_notifications_test_channel_description">Manual test notifications from Loopit.</string>
-    <string name="qn_notifications_test_posted">Test sent. Swipe down to check notifications.</string>
-    <string name="qn_notifications_test_denied">Enable notifications for Loopit in Android Settings to receive alerts.</string>
-    <string name="qn_notifications_test_failed">Could not send a notification. Check app notification settings.</string>
     <!-- Real saved recycling events and scheduled notifications -->
+    <string name="qn_notifications_reminder_error">Your preferences were saved, but the reminder could not be scheduled.</string>
+    <string name="qn_notifications_permission_guidance">Android notifications are disabled. To receive alerts, enable notifications for Loopit in system settings.</string>
+    <string name="qn_recent_load_error">Could not load recent activity.</string>
+    <string name="qn_retry">Retry</string>
     <string name="qn_recent_empty">No recycling activity yet. Your points and earned badges will appear here after your first recorded drop-off.</string>
     <string name="qn_recent_badge_earned">Badge unlocked: %1$s</string>
     <string name="qn_channel_activity">Loopit activity</string>
@@ -199,4 +193,12 @@
     <string name="qn_push_collection_body">%1$s was added to Loopit.</string>
     <string name="qn_push_reminder_title">Time for a new recycling loop?</string>
     <string name="qn_push_reminder_body">Have unused electronics? Check Loopit for a safe place to recycle.</string>
+    <!-- Recycling validation feedback -->
+    <string name="qn_recycling_invalid_selection">Select a valid device and collection point before recording recycling.</string>
+    <string name="qn_recycling_save_error">Unable to save recycling. Please try again.</string>
+    <string name="qn_history_load_error">Could not load recycling history. Please try again.</string>
+    <string name="qn_history_details_unavailable">Record details are not available yet.</string>
+    <string name="qn_recycling_points_load_error">Could not load device points. Return and try again.</string>
+    <string name="qn_recycling_saving">Saving...</string>
+    <string name="qn_recycling_confirm">Confirm Recycling</string>
 </resources>

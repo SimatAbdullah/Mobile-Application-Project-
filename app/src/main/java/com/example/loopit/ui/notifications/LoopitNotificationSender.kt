@@ -24,6 +24,7 @@ object LoopitNotificationSender {
             R.string.qn_channel_activity, R.string.qn_channel_activity_description,
             context.getString(R.string.qn_push_points_title),
             context.getString(R.string.qn_push_points_body, points, device),
+            tag = "loopit_points",
             id = (recordId % Int.MAX_VALUE).toInt().coerceAtLeast(1)
         )
     }
@@ -34,7 +35,8 @@ object LoopitNotificationSender {
             R.string.qn_channel_activity, R.string.qn_channel_activity_description,
             context.getString(R.string.qn_push_badge_title),
             context.getString(R.string.qn_push_badge_body, title),
-            id = 100000 + sequenceId
+            tag = "loopit_badge",
+            id = sequenceId
         )
     }
 
@@ -44,7 +46,8 @@ object LoopitNotificationSender {
             R.string.qn_channel_activity, R.string.qn_channel_activity_description,
             context.getString(R.string.qn_push_collection_title),
             context.getString(R.string.qn_push_collection_body, name),
-            id = 200000 + pointId
+            tag = "loopit_collection",
+            id = pointId
         )
     }
 
@@ -54,8 +57,14 @@ object LoopitNotificationSender {
             R.string.qn_channel_reminders, R.string.qn_channel_reminders_description,
             context.getString(R.string.qn_push_reminder_title),
             context.getString(R.string.qn_push_reminder_body),
-            id = 300000 + (userId.hashCode() and 0x7fffffff) % 100000
+            tag = "loopit_reminder",
+            id = userId.hashCode()
         )
+    }
+
+    /** Hide notifications from the previous account when signing out. */
+    fun clearVisibleNotifications(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancelAll()
     }
 
     private fun post(
@@ -65,6 +74,7 @@ object LoopitNotificationSender {
         channelDescription: Int,
         title: String,
         message: String,
+        tag: String,
         id: Int
     ) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -94,14 +104,14 @@ object LoopitNotificationSender {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = Notification.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification_test)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(message)
             .setAutoCancel(true)
             .setContentIntent(openApp)
             .build()
         try {
-            manager.notify(id, notification)
+            manager.notify(tag, id, notification)
         } catch (_: SecurityException) {
             // A denied OS permission never blocks saving a recycling record.
         }
