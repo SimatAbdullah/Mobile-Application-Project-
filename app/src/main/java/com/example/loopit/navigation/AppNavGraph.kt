@@ -7,13 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import com.example.loopit.data.local.LoopitDatabase
-import com.example.loopit.data.repository.RecyclingCompletionService
 import com.example.loopit.ui.notifications.LoopitNotificationSender
 import com.example.loopit.ui.notifications.RecyclingReminderScheduler
 import com.example.loopit.ui.notifications.RecyclingSession
@@ -26,6 +23,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.loopit.R
+import com.example.loopit.ui.screens.RecordRecyclingRoute
+import com.example.loopit.ui.screens.RecyclingConfirmationRoute
+import com.example.loopit.ui.screens.RecyclingHistoryRoute
+import com.example.loopit.ui.viewmodel.RecyclingViewModel
+import com.example.loopit.ui.viewmodel.RecyclingViewModelFactory
 import com.example.loopit.ui.screens.AccountSettingsScreen
 import com.example.loopit.ui.screens.CollectionMapScreen
 import com.example.loopit.ui.screens.CollectionPointDetailsScreen
@@ -39,22 +41,12 @@ import com.example.loopit.ui.screens.LoginRoute
 import com.example.loopit.ui.screens.NotificationsRoute
 import com.example.loopit.ui.screens.PreDisposalChecklistRoute
 import com.example.loopit.ui.screens.ProfileRoute
-import com.example.loopit.ui.screens.RecordRecyclingScreen
-import com.example.loopit.ui.screens.RecordRecyclingUiState
-import com.example.loopit.ui.screens.RecyclingConfirmationScreen
-import com.example.loopit.ui.screens.RecyclingConfirmationUiState
-import com.example.loopit.ui.screens.RecyclingHistoryScreen
-import com.example.loopit.ui.screens.RecyclingHistoryUiState
-import com.example.loopit.ui.screens.RecyclingRecordItem
-import com.example.loopit.ui.screens.RecycledDeviceType
 import com.example.loopit.ui.screens.RewardsRoute
 import com.example.loopit.ui.screens.YourImpactRoute
 import com.example.loopit.ui.viewmodel.CollectionPointViewModel
 import com.example.loopit.ui.viewmodel.CollectionPointViewModelFactory
 import com.example.loopit.ui.viewmodel.DisposalViewModel
 import com.example.loopit.ui.viewmodel.DisposalViewModelFactory
-import com.example.loopit.ui.viewmodel.RecyclingHistoryViewModel
-import com.example.loopit.ui.viewmodel.RecyclingHistoryViewModelFactory
 
 @Composable
 fun AppNavGraph() {
@@ -62,9 +54,9 @@ fun AppNavGraph() {
     val navController = rememberNavController()
     val context = LocalContext.current
     val db = remember(context) { LoopitDatabase.getDatabase(context.applicationContext) }
-    val recyclingService = remember(db) { RecyclingCompletionService(db) }
-    val recyclingScope = rememberCoroutineScope()
-    var isSavingRecycling by remember { mutableStateOf(false) }
+
+
+
 
     // Stores the authenticated user ID for the current session
     var currentUserId by rememberSaveable {
@@ -145,7 +137,7 @@ fun AppNavGraph() {
         recyclingPointId = null
         recyclingDeviceIds = emptyMap()
         recyclingDeviceOptions = arrayListOf()
-        isSavingRecycling = false
+
     }
 
     // Bottom navigation
@@ -588,99 +580,107 @@ fun AppNavGraph() {
         }
 
         // 16. Record Recycling - Miad
-        composable(Routes.RECORD_RECYCLING) {
-            var devicePointValues by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
-            var pointsLoading by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                pointsLoading = true
-                try {
-                    devicePointValues = withContext(Dispatchers.IO) {
-                        db.deviceDao().getAll().associate { it.name to it.pointValue }
+        composable(Routes.RECORD_RECYCLING) { entry ->
+            val userId = currentUserId
+            val pointId = recyclingPointId
+            val factory = remember(context) {
+                RecyclingViewModelFactory(context)
+            }
+
+            val recyclingViewModel: RecyclingViewModel = viewModel(
+                viewModelStoreOwner = entry,
+                key = "record_$userId",
+                factory = factory
+            )
+
+            var restoreFailed by remember { mutableStateOf(false) }
+
+            LaunchedEffect(pointId) {
+                if (pointId != null && recyclingDeviceIds.isEmpty()) {
+                    try {
+                        recyclingDeviceIds = withContext(Dispatchers.IO) {
+                            db.collectionPointDeviceDao()
+                                .getDevicesByCollectionPoint(pointId)
+                                .associate { it.name to it.id }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        restoreFailed = true
                     }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.e("LoopitRecycling", "Could not load device values", e)
-                    pending(context.getString(R.string.qn_recycling_points_load_error))
-                } finally {
-                    pointsLoading = false
                 }
             }
-            RecordRecyclingScreen(
 
-                // Display the selected device, collection point and accepted devices
-                uiState = RecordRecyclingUiState(
-                    selectedDevice = recyclingDeviceName,
-                    collectionPoint = recyclingPointName.orEmpty(),
-                    deviceOptions = recyclingDeviceOptions,
-                    estimatedPoints = 0,
-                    devicePointValues = devicePointValues,
-                    isLoadingPoints = pointsLoading,
-                    isSaving = isSavingRecycling
-                ),
-
-                onBackClick = {
-                    navController.popBackStack()
-                },
-
-                onConfirmRecyclingClick = { deviceName, _, _ ->
-                    if (!isSavingRecycling) {
-                        val deviceId = recyclingDeviceIds[deviceName]
-                        val pointId = recyclingPointId
-                        if (deviceId == null || pointId == null) {
-                            pending(context.getString(R.string.qn_recycling_invalid_selection))
-                        } else {
-                            isSavingRecycling = true
-                            recyclingScope.launch {
-                                // A failed save may be retried; a failed notification may not.
-                                val saved = try {
-                                    withContext(Dispatchers.IO) {
-                                        recyclingService.complete(
-                                            userId = currentUserId.orEmpty(),
-                                            deviceId = deviceId,
-                                            collectionPointId = pointId
-                                        )
-                                    }
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    isSavingRecycling = false
-                                    throw e
+            if (userId == null || pointId == null || restoreFailed) {
+                androidx.compose.material3.TextButton(
+                    onClick = { navController.popBackStack() }
+                ) {
+                    androidx.compose.material3.Text(
+                        context.getString(R.string.qn_recycling_invalid_selection)
+                    )
+                }
+            } else {
+                RecordRecyclingRoute(
+                    userId = userId,
+                    recyclingViewModel = recyclingViewModel,
+                    collectionPointId = pointId,
+                    collectionPointName = recyclingPointName.orEmpty(),
+                    acceptedDeviceIds = recyclingDeviceIds,
+                    initialDeviceName = recyclingDeviceName,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    onSavedSuccess = { saved ->
+                        if (
+                            currentUserId == userId &&
+                            navController.currentBackStackEntry == entry
+                        ) {
+                            if (saved.pointsNotificationsEnabled) {
+                                try {
+                                    LoopitNotificationSender.pointsEarned(
+                                        context,
+                                        saved.recordId,
+                                        saved.pointsEarned,
+                                        saved.deviceName
+                                    )
                                 } catch (e: Exception) {
-                                    isSavingRecycling = false
-                                    android.util.Log.e("LoopitRecycling", "Recycling save failed", e)
-                                    pending(context.getString(R.string.qn_recycling_save_error))
-                                    return@launch
+                                    android.util.Log.w(
+                                        "LoopitNotifications",
+                                        "Points alert failed",
+                                        e
+                                    )
                                 }
 
-                                // The record has committed: notification errors cannot undo it.
-                                if (saved.pointsNotificationsEnabled) {
+                                saved.newlyEarnedBadges.forEachIndexed { index, badge ->
                                     try {
-                                        LoopitNotificationSender.pointsEarned(
-                                            context, saved.recordId, saved.pointsEarned, saved.deviceName
+                                        LoopitNotificationSender.badgeEarned(
+                                            context,
+                                            badge,
+                                            (saved.recordId % 100000L).toInt() * 10 + index
                                         )
                                     } catch (e: Exception) {
-                                        android.util.Log.w("LoopitNotifications", "Points alert failed", e)
-                                    }
-                                    saved.newlyEarnedBadges.forEachIndexed { index, badge ->
-                                        try {
-                                            LoopitNotificationSender.badgeEarned(
-                                                context, badge,
-                                                (saved.recordId % 100000L).toInt() * 10 + index
-                                            )
-                                        } catch (e: Exception) {
-                                            android.util.Log.w("LoopitNotifications", "Badge alert failed", e)
-                                        }
+                                        android.util.Log.w(
+                                            "LoopitNotifications",
+                                            "Badge alert failed",
+                                            e
+                                        )
                                     }
                                 }
-                                navController.navigate(
-                                    "${Routes.RECYCLING_CONFIRMATION}/${Uri.encode(saved.deviceName)}/${saved.pointsEarned}"
-                                ) { launchSingleTop = true }
+                            }
+
+                            navController.navigate(
+                                "${Routes.RECYCLING_CONFIRMATION}/${Uri.encode(saved.deviceName)}/${saved.pointsEarned}"
+                            ) {
+                                popUpTo(Routes.RECORD_RECYCLING) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
                             }
                         }
                     }
-                }
-            )
+                )
+            }
         }
-
         // 17. Recycling Confirmation - Miad
         composable(
             "${Routes.RECYCLING_CONFIRMATION}/{deviceName}/{points}"
@@ -696,11 +696,10 @@ fun AppNavGraph() {
                 ?.getString("points")
                 ?.toIntOrNull() ?: 0
 
-            RecyclingConfirmationScreen(
-                uiState = RecyclingConfirmationUiState(
-                    deviceName = deviceName,
-                    earnedPoints = points
-                ),
+            RecyclingConfirmationRoute(
+                deviceName = deviceName,
+                collectionPointName = recyclingPointName.orEmpty(),
+                earnedPoints = points,
                 onViewHistoryClick = {
                     navController.navigate(
                         Routes.RECYCLING_HISTORY
@@ -716,16 +715,22 @@ fun AppNavGraph() {
             )
         }
 
-        // 18. Recycling History - Room data is loaded by a lifecycle-aware ViewModel.
-        composable(Routes.RECYCLING_HISTORY) {
-            val factory = remember(context) { RecyclingHistoryViewModelFactory(context) }
-            val historyViewModel: RecyclingHistoryViewModel = viewModel(factory = factory)
-            val history by historyViewModel.uiState.collectAsStateWithLifecycle()
-            LaunchedEffect(currentUserId) { historyViewModel.load(currentUserId) }
-            RecyclingHistoryScreen(
-                uiState = history,
+        // 18. Recycling History - Miad
+        composable(Routes.RECYCLING_HISTORY) { entry ->
+            val factory = remember(context) {
+                RecyclingViewModelFactory(context)
+            }
+
+            val historyViewModel: RecyclingViewModel = viewModel(
+                viewModelStoreOwner = entry,
+                key = "history_$currentUserId",
+                factory = factory
+            )
+
+            RecyclingHistoryRoute(
+                userId = currentUserId,
+                recyclingViewModel = historyViewModel,
                 onBackClick = { navController.popBackStack() },
-                onRetry = historyViewModel::retry,
                 onItemClick = {
                     pending(context.getString(R.string.qn_history_details_unavailable))
                 }

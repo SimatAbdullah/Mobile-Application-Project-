@@ -1,6 +1,6 @@
-
 package com.example.loopit.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,24 +36,31 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.res.stringResource
-import com.example.loopit.R
 import androidx.compose.ui.unit.dp
+import com.example.loopit.R
+import com.example.loopit.ui.viewmodel.RecyclingErrorCode
+import com.example.loopit.ui.viewmodel.RecyclingViewModel
+import com.example.loopit.ui.viewmodel.SavedRecyclingResult
 
 object RecordRecyclingPalette {
     val PrimaryPurple = Color(0xFF504DCC)
     val SoftPurpleBg = Color(0xFFEEEDFC)
     val GoldAccent = Color(0xFFDF911A)
+    val SoftGoldBg = Color(0xFFFFF8EB)
     val RecErrorRed = Color(0xFFD73431)
     val BorderGray = Color(0xFFE6E6EC)
 }
@@ -64,9 +71,10 @@ data class RecordRecyclingUiState(
     val deviceName: String = "",
     val collectionPoint: String = "",
     val estimatedPoints: Int = 0,
-    val devicePointValues: Map<String, Int> = emptyMap(),
-    val isLoadingPoints: Boolean = false,
+    val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isDeviceAccepted: Boolean = false,
+    val errorMessage: String? = null,
     val isConfirmed: Boolean = false,
     val showValidationError: Boolean = false,
     val deviceOptions: List<String> = emptyList(),
@@ -74,11 +82,111 @@ data class RecordRecyclingUiState(
     val showDeviceError: Boolean = false
 )
 
+@Composable
+fun RecordRecyclingRoute(
+    userId: String?,
+    recyclingViewModel: RecyclingViewModel,
+    collectionPointId: Int?,
+    collectionPointName: String,
+    acceptedDeviceIds: Map<String, Int>,
+    initialDeviceName: String? = null,
+    onBackClick: () -> Unit = {},
+    onSavedSuccess: (SavedRecyclingResult) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val vmState by recyclingViewModel.uiState.collectAsStateWithLifecycle()
+
+    var activeDeviceName by rememberSaveable(userId, collectionPointId, initialDeviceName) {
+        mutableStateOf(
+            initialDeviceName?.takeIf {
+                acceptedDeviceIds.containsKey(it)
+            }.orEmpty()
+        )
+    }
+
+    val selectedId = acceptedDeviceIds[activeDeviceName]
+
+    LaunchedEffect(userId, collectionPointId, selectedId) {
+        if (collectionPointId != null && selectedId != null) {
+            recyclingViewModel.loadDetailsByIds(
+                collectionPointId = collectionPointId,
+                deviceId = selectedId
+            )
+        }
+    }
+
+    LaunchedEffect(vmState.saveSuccess, vmState.savedResult) {
+        val result = vmState.savedResult
+        if (vmState.saveSuccess && result != null) {
+            recyclingViewModel.consumeSaveNavigation()
+            onSavedSuccess(result)
+        }
+    }
+
+    val detailsMatch = selectedId != null &&
+        collectionPointId != null &&
+        vmState.resolvedDeviceId == selectedId &&
+        vmState.resolvedCollectionPointId == collectionPointId
+
+    val canSave = !userId.isNullOrBlank() &&
+        detailsMatch &&
+        vmState.isDeviceAccepted &&
+        !vmState.isLoading &&
+        !vmState.isSaving &&
+        vmState.savedResult == null
+
+    RecordRecyclingScreen(
+        uiState = RecordRecyclingUiState(
+            deviceName = activeDeviceName,
+            collectionPoint = collectionPointName,
+            estimatedPoints = if (detailsMatch) vmState.pointsEarned else 0,
+            isLoading = vmState.isLoading,
+            isSaving = vmState.isSaving || vmState.savedResult != null,
+            isDeviceAccepted = canSave,
+            errorMessage = vmState.errorCode?.let {
+                mapErrorCodeToString(it)
+            },
+            deviceOptions = acceptedDeviceIds.keys.toList(),
+            selectedDevice = activeDeviceName.ifBlank { null }
+        ),
+        onDeviceSelected = { chosen ->
+            if (!vmState.isSaving && acceptedDeviceIds.containsKey(chosen)) {
+                activeDeviceName = chosen
+            }
+        },
+        onBackClick = onBackClick,
+        onConfirmRecyclingClick = { chosenDevice, _, _ ->
+            val chosenId = acceptedDeviceIds[chosenDevice]
+            if (canSave && chosenId == selectedId) {
+                recyclingViewModel.saveRecycling(
+                    userId = userId,
+                    collectionPointId = collectionPointId,
+                    deviceId = chosenId
+                )
+            }
+        },
+        modifier = modifier
+    )
+}
+@Composable
+private fun mapErrorCodeToString(code: RecyclingErrorCode): String {
+    return when (code) {
+        RecyclingErrorCode.NOT_SIGNED_IN -> stringResource(R.string.error_not_logged_in)
+        RecyclingErrorCode.DEVICE_NOT_FOUND -> stringResource(R.string.error_device_not_found)
+        RecyclingErrorCode.COLLECTION_POINT_NOT_FOUND -> stringResource(R.string.error_point_not_found)
+        RecyclingErrorCode.DEVICE_NOT_ACCEPTED -> stringResource(R.string.error_device_not_accepted)
+        RecyclingErrorCode.LOAD_DETAILS_FAILED -> stringResource(R.string.error_load_details)
+        RecyclingErrorCode.SAVE_RECORD_FAILED -> stringResource(R.string.error_save_record)
+        RecyclingErrorCode.LOAD_HISTORY_FAILED -> stringResource(R.string.error_load_history)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordRecyclingScreen(
     modifier: Modifier = Modifier,
     uiState: RecordRecyclingUiState = RecordRecyclingUiState(),
+    onDeviceSelected: (String) -> Unit = {},
     onBackClick: () -> Unit = {},
     onConfirmRecyclingClick: (
         deviceName: String,
@@ -86,11 +194,13 @@ fun RecordRecyclingScreen(
         points: Int
     ) -> Unit = { _, _, _ -> }
 ) {
-    var isConfirmed by remember(uiState.isConfirmed) {
+    BackHandler(enabled = uiState.isSaving) { }
+
+    var isConfirmed by rememberSaveable(uiState.isConfirmed, uiState.selectedDevice) {
         mutableStateOf(uiState.isConfirmed)
     }
 
-    var showError by remember(uiState.showValidationError) {
+    var showError by rememberSaveable(uiState.showValidationError) {
         mutableStateOf(uiState.showValidationError)
     }
 
@@ -98,11 +208,9 @@ fun RecordRecyclingScreen(
         mutableStateOf(false)
     }
 
-    var selectedDevice by remember(uiState.selectedDevice) {
-        mutableStateOf(uiState.selectedDevice)
-    }
+    val selectedDevice = uiState.selectedDevice
 
-    var showDeviceError by remember(uiState.showDeviceError) {
+    var showDeviceError by rememberSaveable(uiState.showDeviceError) {
         mutableStateOf(uiState.showDeviceError)
     }
 
@@ -112,53 +220,46 @@ fun RecordRecyclingScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Record Recycling",
+                        text = stringResource(R.string.record_recycling_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = onBackClick, enabled = !uiState.isSaving) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = stringResource(R.string.cd_back)
                         )
                     }
                 }
             )
         }
     ) { innerPadding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(
-                    horizontal = 20.dp,
-                    vertical = 12.dp
-                ),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
                 Text(
-                    text = "Confirm once you've dropped off your device",
+                    text = stringResource(R.string.record_recycling_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Device selection
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (showDeviceError) {
+                        color = if (showDeviceError || !uiState.isDeviceAccepted) {
                             RecordRecyclingPalette.RecErrorRed
                         } else {
                             RecordRecyclingPalette.BorderGray
@@ -166,22 +267,18 @@ fun RecordRecyclingScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = RecordRecyclingPalette.SoftPurpleBg,
                             modifier = Modifier.size(44.dp)
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = "📱",
                                     style = MaterialTheme.typography.titleMedium,
@@ -193,22 +290,24 @@ fun RecordRecyclingScreen(
 
                         Spacer(modifier = Modifier.width(14.dp))
 
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Device",
+                                text = stringResource(R.string.label_device),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
                             Spacer(modifier = Modifier.height(2.dp))
 
+                            val displayDevice = selectedDevice
+                                ?: uiState.deviceName.ifBlank { null }
+                                ?: stringResource(R.string.label_select_device)
+
                             Text(
-                                text = selectedDevice ?: "Select device",
+                                text = displayDevice,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (selectedDevice != null) {
+                                color = if (selectedDevice != null || uiState.deviceName.isNotBlank()) {
                                     MaterialTheme.colorScheme.onSurface
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -217,34 +316,28 @@ fun RecordRecyclingScreen(
                         }
 
                         Box {
-
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = RecordRecyclingPalette.SoftPurpleBg,
                                 border = BorderStroke(
                                     width = 1.dp,
-                                    color = if (showDeviceError) {
+                                    color = if (showDeviceError || !uiState.isDeviceAccepted) {
                                         RecordRecyclingPalette.RecErrorRed
                                     } else {
-                                        RecordRecyclingPalette.PrimaryPurple
-                                            .copy(alpha = 0.25f)
+                                        RecordRecyclingPalette.PrimaryPurple.copy(alpha = 0.25f)
                                     }
                                 ),
-                                modifier = Modifier.clickable {
+                                modifier = Modifier.clickable(enabled = !uiState.isSaving && uiState.deviceOptions.isNotEmpty()) {
                                     deviceMenuExpanded = true
                                 }
                             ) {
-
                                 Row(
-                                    modifier = Modifier.padding(
-                                        horizontal = 10.dp,
-                                        vertical = 6.dp
-                                    ),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-
                                     Text(
-                                        text = selectedDevice ?: "Choose",
+                                        text = selectedDevice
+                                            ?: uiState.deviceName.ifBlank { stringResource(R.string.label_choose) },
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = RecordRecyclingPalette.PrimaryPurple
@@ -262,21 +355,16 @@ fun RecordRecyclingScreen(
 
                             DropdownMenu(
                                 expanded = deviceMenuExpanded,
-                                onDismissRequest = {
-                                    deviceMenuExpanded = false
-                                }
+                                onDismissRequest = { deviceMenuExpanded = false }
                             ) {
-
                                 uiState.deviceOptions.forEach { option ->
-
                                     DropdownMenuItem(
-                                        text = {
-                                            Text(text = option)
-                                        },
+                                        text = { Text(text = option) },
                                         onClick = {
-                                            selectedDevice = option
+                                            isConfirmed = false
                                             showDeviceError = false
                                             deviceMenuExpanded = false
+                                            onDeviceSelected(option)
                                         }
                                     )
                                 }
@@ -287,35 +375,45 @@ fun RecordRecyclingScreen(
 
                 if (showDeviceError) {
                     Text(
-                        text = "Please select a device from the list.",
+                        text = stringResource(R.string.error_select_device),
                         style = MaterialTheme.typography.bodySmall,
                         color = RecordRecyclingPalette.RecErrorRed,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
 
-                // Collection point
                 SummaryInfoCard(
-                    label = "Collection point",
+                    label = stringResource(R.string.label_collection_point),
                     value = uiState.collectionPoint,
                     icon = Icons.Outlined.LocationOn,
                     iconTint = RecordRecyclingPalette.PrimaryPurple,
                     iconContainerColor = RecordRecyclingPalette.SoftPurpleBg
                 )
 
-                // Earned points
                 SummaryInfoCard(
-                    label = "You earn",
-                    value = "+${uiState.devicePointValues[selectedDevice] ?: uiState.estimatedPoints} points",
+                    label = stringResource(R.string.label_you_earn),
+                    value = if (uiState.isLoading) {
+                        stringResource(R.string.label_loading)
+                    } else {
+                        stringResource(R.string.label_earn_points_value, uiState.estimatedPoints)
+                    },
                     icon = Icons.Outlined.Stars,
                     iconTint = RecordRecyclingPalette.GoldAccent,
                     iconContainerColor = RecordRecyclingPalette.SoftPurpleBg,
                     valueColor = RecordRecyclingPalette.GoldAccent
                 )
 
+                if (uiState.errorMessage != null) {
+                    Text(
+                        text = uiState.errorMessage,
+                        color = RecordRecyclingPalette.RecErrorRed,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Drop-off confirmation
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -329,35 +427,28 @@ fun RecordRecyclingScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(enabled = !uiState.isSaving) {
                             isConfirmed = !isConfirmed
-
                             if (isConfirmed) {
                                 showError = false
                             }
                         }
                 ) {
-
                     Row(
-                        modifier = Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 10.dp
-                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-
                         Checkbox(
                             checked = isConfirmed,
+                            enabled = !uiState.isSaving,
                             onCheckedChange = { checked ->
                                 isConfirmed = checked
-
                                 if (checked) {
                                     showError = false
                                 }
                             },
                             colors = CheckboxDefaults.colors(
-                                checkedColor =
-                                    RecordRecyclingPalette.PrimaryPurple,
+                                checkedColor = RecordRecyclingPalette.PrimaryPurple,
                                 uncheckedColor = if (showError) {
                                     RecErrorRed
                                 } else {
@@ -369,7 +460,7 @@ fun RecordRecyclingScreen(
                         Spacer(modifier = Modifier.width(8.dp))
 
                         Text(
-                            text = "I confirm that I have dropped off this device at the selected collection point",
+                            text = stringResource(R.string.label_confirm_dropoff),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -378,7 +469,7 @@ fun RecordRecyclingScreen(
 
                 if (showError) {
                     Text(
-                        text = "Please confirm that you have dropped off the device first.",
+                        text = stringResource(R.string.error_confirm_dropoff),
                         style = MaterialTheme.typography.bodySmall,
                         color = RecErrorRed,
                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -386,36 +477,32 @@ fun RecordRecyclingScreen(
                 }
             }
 
-            // Confirm Recycling button
+            val chosenDeviceForAction = selectedDevice ?: uiState.deviceName.takeIf { it.isNotBlank() }
+
             Button(
                 onClick = {
-                    val chosenDevice = selectedDevice
-
-                    // Validate device selection
-                    showDeviceError = chosenDevice == null ||
-                        !uiState.devicePointValues.containsKey(chosenDevice)
-
-                    // Validate drop-off confirmation
+                    showDeviceError = chosenDeviceForAction.isNullOrBlank()
                     showError = !isConfirmed
 
-                    // Continue only when both conditions are met
-                    if (chosenDevice != null && isConfirmed &&
-                        !uiState.isLoadingPoints && !uiState.isSaving &&
-                        uiState.devicePointValues.containsKey(chosenDevice)
+                    if (
+                        !chosenDeviceForAction.isNullOrBlank() &&
+                        isConfirmed &&
+                        uiState.isDeviceAccepted &&
+                        !uiState.isLoading &&
+                        !uiState.isSaving
                     ) {
                         onConfirmRecyclingClick(
-                            chosenDevice,
+                            chosenDeviceForAction,
                             uiState.collectionPoint,
-                            uiState.devicePointValues[chosenDevice] ?: uiState.estimatedPoints
+                            uiState.estimatedPoints
                         )
                     }
                 },
-                enabled = !uiState.isSaving && !uiState.isLoadingPoints &&
-                    uiState.devicePointValues.isNotEmpty(),
+                enabled = !uiState.isSaving && !uiState.isLoading && uiState.isDeviceAccepted && chosenDeviceForAction in uiState.deviceOptions,
                 shape = CircleShape,
                 contentPadding = PaddingValues(vertical = 14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isConfirmed) {
+                    containerColor = if (isConfirmed && uiState.isDeviceAccepted) {
                         RecordRecyclingPalette.PrimaryPurple
                     } else {
                         Color(0xFF504DCC).copy(alpha = 0.45f)
@@ -426,10 +513,12 @@ fun RecordRecyclingScreen(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
             ) {
-
                 Text(
-                    text = if (uiState.isSaving) stringResource(R.string.qn_recycling_saving)
-                    else stringResource(R.string.qn_recycling_confirm),
+                    text = if (uiState.isSaving) {
+                        stringResource(R.string.label_saving)
+                    } else {
+                        stringResource(R.string.action_confirm_recycling)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -447,33 +536,25 @@ fun SummaryInfoCard(
     iconContainerColor: Color,
     valueColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
-
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            RecordRecyclingPalette.BorderGray
-        ),
+        border = BorderStroke(1.dp, RecordRecyclingPalette.BorderGray),
         modifier = Modifier.fillMaxWidth()
     ) {
-
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = iconContainerColor,
                 modifier = Modifier.size(44.dp)
             ) {
-
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
@@ -486,7 +567,6 @@ fun SummaryInfoCard(
             Spacer(modifier = Modifier.width(14.dp))
 
             Column {
-
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodySmall,
@@ -512,11 +592,15 @@ fun RecordRecyclingScreenPreview() {
     MaterialTheme {
         RecordRecyclingScreen(
             uiState = RecordRecyclingUiState(
+                deviceName = "Smartphone",
                 collectionPoint = "Green Loop Recycling Center",
-                selectedDevice = "Smartphone",
+                estimatedPoints = 120,
+                isDeviceAccepted = true,
                 deviceOptions = listOf("Smartphone", "Charger"),
-                devicePointValues = mapOf("Smartphone" to 30, "Charger" to 10)
+                selectedDevice = "Smartphone"
             )
         )
     }
 }
+
+/**/
