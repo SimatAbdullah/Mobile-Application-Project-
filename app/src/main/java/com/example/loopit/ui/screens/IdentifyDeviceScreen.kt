@@ -1,6 +1,10 @@
 
 package com.example.loopit.ui.screens
 
+import com.example.loopit.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -30,6 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -120,7 +127,7 @@ fun IdentifyDeviceScreen(
         suggestionConfidence = 0f
         imageLabels = emptyList()
         showLabelDetails = false
-        photoMessage = "Analyzing your photo..."
+        photoMessage = context.getString(R.string.qn_identify_analyzing)
 
         analysisScope.launch {
             try {
@@ -146,21 +153,14 @@ fun IdentifyDeviceScreen(
                         suggestedDevice = candidate.label
                         suggestionConfidence = candidate.score
 
-                        photoMessage =
-                            "AI suggests a device type, but it may be wrong. " +
-                                    "Please confirm it below."
+                        photoMessage = context.getString(R.string.qn_identify_ai_verify)
                     } else {
-                        photoMessage =
-                            "The model couldn't identify this photo with sufficient confidence. " +
-                                    "Please select the correct device manually, including " +
-                                    "Other Devices when applicable."
+                        photoMessage = context.getString(R.string.qn_identify_low_confidence)
                     }
                 }
             } catch (error: Exception) {
                 if (requestId == analysisRequestId) {
-                    photoMessage =
-                        "Could not analyze the image. " +
-                                "Please choose your device manually."
+                    photoMessage = context.getString(R.string.qn_identify_analysis_error)
                 }
 
                 android.util.Log.e(
@@ -180,8 +180,7 @@ fun IdentifyDeviceScreen(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { photo ->
         if (photo == null) {
-            photoMessage =
-                "No photo was captured. Try again or choose manually."
+            photoMessage = context.getString(R.string.qn_identify_no_photo)
         } else {
             clearPhotoState()
             capturedPhoto = photo
@@ -204,9 +203,7 @@ fun IdentifyDeviceScreen(
                 capturedPhoto = photo
                 analyzeImage(photo)
             } catch (_: Exception) {
-                photoMessage =
-                    "Couldn't open this image. " +
-                            "Try another photo or choose manually."
+                photoMessage = context.getString(R.string.qn_identify_gallery_error)
             }
         }
     }
@@ -237,19 +234,20 @@ fun IdentifyDeviceScreen(
                 },
                 modifier = Modifier.offset(x = (-12).dp)
             ) {
-                Text(
-                    text = "←",
-                    fontSize = 26.sp,
-                    color = identifyText
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.qn_back),
+                    tint = identifyText
                 )
             }
 
             Text(
                 text = if (selectedDevice == null) {
-                    "Identify a Device"
+                    stringResource(R.string.qn_identify_title)
                 } else {
-                    "Device Result"
+                    stringResource(R.string.qn_identify_result_title)
                 },
+                modifier = Modifier.semantics { heading() },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = identifyText
@@ -260,7 +258,7 @@ fun IdentifyDeviceScreen(
 
         if (selectedDevice == null) {
             Text(
-                text = "Identify your device",
+                text = stringResource(R.string.qn_identify_heading),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = identifyText
@@ -269,8 +267,7 @@ fun IdentifyDeviceScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Take a photo or choose your device " +
-                        "from the list below to get started.",
+                text = stringResource(R.string.qn_identify_intro),
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
                 color = identifyMuted
@@ -326,7 +323,7 @@ fun IdentifyDeviceScreen(
                     Spacer(Modifier.height(14.dp))
 
                     Text(
-                        text = "Take a Photo",
+                        text = stringResource(R.string.qn_identify_take_photo),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = identifyPurple
@@ -335,7 +332,7 @@ fun IdentifyDeviceScreen(
                     Spacer(Modifier.height(5.dp))
 
                     Text(
-                        text = "Capture an image of your device",
+                        text = stringResource(R.string.qn_identify_take_photo_desc),
                         fontSize = 12.sp,
                         color = identifyMuted
                     )
@@ -363,7 +360,7 @@ fun IdentifyDeviceScreen(
                 )
             ) {
                 Text(
-                    text = "Choose from Gallery",
+                    text = stringResource(R.string.qn_identify_gallery),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -374,7 +371,7 @@ fun IdentifyDeviceScreen(
 
                 Image(
                     bitmap = photo.asImageBitmap(),
-                    contentDescription = "Selected device photo",
+                    contentDescription = stringResource(R.string.qn_identify_photo_selected),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp),
@@ -417,7 +414,7 @@ fun IdentifyDeviceScreen(
                         modifier = Modifier.padding(16.dp)
                     ) {
                         Text(
-                            text = "AI SUGGESTION — NOT CONFIRMED",
+                            text = stringResource(R.string.qn_identify_ai_suggestion),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = identifyPurple
@@ -426,16 +423,17 @@ fun IdentifyDeviceScreen(
                         Spacer(Modifier.height(6.dp))
 
                         Text(
-                            text = suggestion,
+                            text = identifyDisplayName(suggestion),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = identifyText
                         )
 
                         Text(
-                            text = "Model score: " +
-                                    "${(suggestionConfidence * 100).toInt()}%. " +
-                                    "This is not a guarantee.",
+                            text = stringResource(
+                                R.string.qn_identify_model_score,
+                                (suggestionConfidence * 100).toInt()
+                            ),
                             fontSize = 12.sp,
                             color = identifyMuted
                         )
@@ -454,13 +452,12 @@ fun IdentifyDeviceScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                text = "Yes, this is $suggestion"
+                                text = stringResource(R.string.qn_identify_confirm, identifyDisplayName(suggestion))
                             )
                         }
 
                         Text(
-                            text = "Wrong suggestion? " +
-                                    "Select the correct device below.",
+                            text = stringResource(R.string.qn_identify_wrong_suggestion),
                             fontSize = 12.sp,
                             color = identifyMuted
                         )
@@ -476,9 +473,9 @@ fun IdentifyDeviceScreen(
                 ) {
                     Text(
                         text = if (showLabelDetails) {
-                            "Hide AI analysis details"
+                            stringResource(R.string.qn_identify_hide_analysis)
                         } else {
-                            "View AI analysis details"
+                            stringResource(R.string.qn_identify_view_analysis)
                         },
                         color = identifyPurple,
                         fontSize = 12.sp
@@ -487,8 +484,7 @@ fun IdentifyDeviceScreen(
 
                 if (showLabelDetails) {
                     Text(
-                        text = "Model labels (testing only):\n" +
-                                imageLabels.joinToString("\n"),
+                        text = stringResource(R.string.qn_identify_model_labels, imageLabels.joinToString("\n")),
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = identifyMuted
@@ -508,7 +504,7 @@ fun IdentifyDeviceScreen(
                 )
 
                 Text(
-                    text = "or",
+                    text = stringResource(R.string.qn_identify_or),
                     modifier = Modifier.padding(
                         horizontal = 12.dp
                     ),
@@ -525,7 +521,7 @@ fun IdentifyDeviceScreen(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                text = "SELECT MANUALLY",
+                text = stringResource(R.string.qn_identify_select_manually),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.6.sp,
@@ -591,8 +587,7 @@ fun IdentifyDeviceScreen(
 
                         Image(
                             bitmap = photo.asImageBitmap(),
-                            contentDescription =
-                                "Photo used for identification",
+                            contentDescription = stringResource(R.string.qn_identify_photo_used),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(140.dp),
@@ -603,7 +598,7 @@ fun IdentifyDeviceScreen(
                     Spacer(Modifier.height(22.dp))
 
                     Text(
-                        text = "DEVICE SELECTED",
+                        text = stringResource(R.string.qn_identify_device_selected),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
@@ -613,7 +608,7 @@ fun IdentifyDeviceScreen(
                     Spacer(Modifier.height(10.dp))
 
                     Text(
-                        text = device,
+                        text = identifyDisplayName(device),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = identifyText
@@ -628,10 +623,10 @@ fun IdentifyDeviceScreen(
                                 otherDeviceName = it.take(80)
                             },
                             label = {
-                                Text("Device name")
+                                Text(stringResource(R.string.qn_identify_device_name))
                             },
                             placeholder = {
-                                Text("e.g. Printer, Monitor, Router")
+                                Text(stringResource(R.string.qn_identify_other_example))
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -641,8 +636,7 @@ fun IdentifyDeviceScreen(
                         Spacer(Modifier.height(8.dp))
 
                         Text(
-                            text = "Enter your device type to continue. " +
-                                    "Check with the collection point before recycling.",
+                            text = stringResource(R.string.qn_identify_other_instruction),
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = identifyMuted,
@@ -654,12 +648,9 @@ fun IdentifyDeviceScreen(
 
                     Text(
                         text = if (device == "Other Devices") {
-                            "We'll provide general guidance. Confirm that " +
-                                    "your selected collection point accepts this device."
+                            stringResource(R.string.qn_identify_general_guidance)
                         } else {
-                            "Your device is ready for " +
-                                    "the next step. We'll guide you " +
-                                    "through safe disposal."
+                            stringResource(R.string.qn_identify_next_step)
                         },
                         fontSize = 14.sp,
                         lineHeight = 21.sp,
@@ -687,7 +678,7 @@ fun IdentifyDeviceScreen(
                 )
             ) {
                 Text(
-                    text = "Continue to Disposal Guidance",
+                    text = stringResource(R.string.qn_identify_continue),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -703,7 +694,7 @@ fun IdentifyDeviceScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Not your device? Select manually",
+                    text = stringResource(R.string.qn_identify_not_your_device),
                     fontSize = 13.sp,
                     color = identifyPurple
                 )
@@ -758,6 +749,17 @@ private fun decodeGalleryPreview(
 }
 
 @Composable
+private fun identifyDisplayName(device: String): String = when (device) {
+    "Smartphone" -> stringResource(R.string.qn_device_smartphone)
+    "Charger" -> stringResource(R.string.qn_device_charger)
+    "Tablet" -> stringResource(R.string.qn_device_tablet)
+    "Laptop" -> stringResource(R.string.qn_device_laptop)
+    "Accessories" -> stringResource(R.string.qn_device_accessories)
+    "Other Devices" -> stringResource(R.string.qn_device_other)
+    else -> device
+}
+
+@Composable
 private fun IdentifyDeviceOption(
     device: String,
     enabled: Boolean,
@@ -803,7 +805,7 @@ private fun IdentifyDeviceOption(
             Spacer(Modifier.width(14.dp))
 
             Text(
-                text = device,
+                text = identifyDisplayName(device),
                 modifier = Modifier.weight(1f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -812,6 +814,7 @@ private fun IdentifyDeviceOption(
 
             Text(
                 text = "›",
+                modifier = Modifier.clearAndSetSemantics { },
                 fontSize = 25.sp,
                 color = identifyPurple
             )

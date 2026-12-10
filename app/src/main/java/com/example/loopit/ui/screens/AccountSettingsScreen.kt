@@ -1,6 +1,10 @@
 
 package com.example.loopit.ui.screens
 
+import com.example.loopit.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,6 +23,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -57,17 +64,18 @@ fun AccountSettingsScreen(
                 onClick = onBackClick,
                 modifier = Modifier.size(40.dp)
             ) {
-                Text(
-                    text = "←",
-                    fontSize = 28.sp,
-                    color = accountText
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.qn_back),
+                    tint = accountText
                 )
             }
 
             Spacer(Modifier.width(4.dp))
 
             Text(
-                text = "Account Settings",
+                text = stringResource(R.string.qn_account_title),
+                modifier = Modifier.semantics { heading() },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = accountText
@@ -85,7 +93,7 @@ fun AccountSettingsScreen(
         ) {
             Column {
                 AccountOptionRow(
-                    title = "Edit Profile",
+                    title = stringResource(R.string.qn_account_edit_profile),
                     onClick = onEditProfileClick
                 )
 
@@ -94,7 +102,7 @@ fun AccountSettingsScreen(
                 )
 
                 AccountOptionRow(
-                    title = "Change Password",
+                    title = stringResource(R.string.qn_account_change_password),
                     onClick = onChangePasswordClick
                 )
 
@@ -103,7 +111,7 @@ fun AccountSettingsScreen(
                 )
 
                 AccountOptionRow(
-                    title = "Notifications",
+                    title = stringResource(R.string.qn_notifications_title),
                     onClick = onNotificationsClick
                 )
             }
@@ -134,7 +142,7 @@ fun AccountSettingsScreen(
             Spacer(Modifier.width(8.dp))
 
             Text(
-                text = "Log Out",
+                text = stringResource(R.string.qn_account_logout),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = accountPurple
@@ -170,6 +178,7 @@ private fun AccountOptionRow(
 
         Text(
             text = "›",
+            modifier = Modifier.clearAndSetSemantics { },
             fontSize = 27.sp,
             color = accountArrow
         )

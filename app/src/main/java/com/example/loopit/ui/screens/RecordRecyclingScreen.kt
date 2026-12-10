@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 import androidx.compose.ui.unit.dp
 
 object RecordRecyclingPalette {
@@ -59,18 +61,15 @@ object RecordRecyclingPalette {
 private val RecErrorRed = RecordRecyclingPalette.RecErrorRed
 
 data class RecordRecyclingUiState(
-    val deviceName: String = "Smartphone",
-    val collectionPoint: String = "Green Loop Recycling Center",
-    val estimatedPoints: Int = 120,
+    val deviceName: String = "",
+    val collectionPoint: String = "",
+    val estimatedPoints: Int = 0,
+    val devicePointValues: Map<String, Int> = emptyMap(),
+    val isLoadingPoints: Boolean = false,
+    val isSaving: Boolean = false,
     val isConfirmed: Boolean = false,
     val showValidationError: Boolean = false,
-    val deviceOptions: List<String> = listOf(
-        "Smartphone",
-        "Laptop",
-        "Charger",
-        "Tablet",
-        "Accessories"
-    ),
+    val deviceOptions: List<String> = emptyList(),
     val selectedDevice: String? = null,
     val showDeviceError: Boolean = false
 )
@@ -307,7 +306,7 @@ fun RecordRecyclingScreen(
                 // Earned points
                 SummaryInfoCard(
                     label = "You earn",
-                    value = "+${uiState.estimatedPoints} points",
+                    value = "+${uiState.devicePointValues[selectedDevice] ?: uiState.estimatedPoints} points",
                     icon = Icons.Outlined.Stars,
                     iconTint = RecordRecyclingPalette.GoldAccent,
                     iconContainerColor = RecordRecyclingPalette.SoftPurpleBg,
@@ -393,20 +392,26 @@ fun RecordRecyclingScreen(
                     val chosenDevice = selectedDevice
 
                     // Validate device selection
-                    showDeviceError = chosenDevice == null
+                    showDeviceError = chosenDevice == null ||
+                        !uiState.devicePointValues.containsKey(chosenDevice)
 
                     // Validate drop-off confirmation
                     showError = !isConfirmed
 
                     // Continue only when both conditions are met
-                    if (chosenDevice != null && isConfirmed) {
+                    if (chosenDevice != null && isConfirmed &&
+                        !uiState.isLoadingPoints && !uiState.isSaving &&
+                        uiState.devicePointValues.containsKey(chosenDevice)
+                    ) {
                         onConfirmRecyclingClick(
                             chosenDevice,
                             uiState.collectionPoint,
-                            uiState.estimatedPoints
+                            uiState.devicePointValues[chosenDevice] ?: uiState.estimatedPoints
                         )
                     }
                 },
+                enabled = !uiState.isSaving && !uiState.isLoadingPoints &&
+                    uiState.devicePointValues.isNotEmpty(),
                 shape = CircleShape,
                 contentPadding = PaddingValues(vertical = 14.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -423,7 +428,8 @@ fun RecordRecyclingScreen(
             ) {
 
                 Text(
-                    text = "Confirm Recycling",
+                    text = if (uiState.isSaving) stringResource(R.string.qn_recycling_saving)
+                    else stringResource(R.string.qn_recycling_confirm),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -504,6 +510,13 @@ fun SummaryInfoCard(
 @Composable
 fun RecordRecyclingScreenPreview() {
     MaterialTheme {
-        RecordRecyclingScreen()
+        RecordRecyclingScreen(
+            uiState = RecordRecyclingUiState(
+                collectionPoint = "Green Loop Recycling Center",
+                selectedDevice = "Smartphone",
+                deviceOptions = listOf("Smartphone", "Charger"),
+                devicePointValues = mapOf("Smartphone" to 30, "Charger" to 10)
+            )
+        )
     }
 }

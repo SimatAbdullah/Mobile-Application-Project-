@@ -22,7 +22,12 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LaptopMac
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.TabletMac
+import androidx.compose.material.icons.outlined.DevicesOther
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.ui.res.stringResource
+import com.example.loopit.R
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +56,9 @@ enum class RecycledDeviceType {
     SMARTPHONE,
     CHARGER,
     LAPTOP,
-    ACCESSORIES
+    TABLET,
+    ACCESSORIES,
+    OTHER
 }
 
 data class RecyclingRecordItem(
@@ -63,10 +70,11 @@ data class RecyclingRecordItem(
 )
 
 data class RecyclingHistoryUiState(
-    val totalDevices: Int = 5,
-    val totalPoints: Int = 510,
+    val totalDevices: Int = 0,
+    val totalPoints: Int = 0,
     val isLoading: Boolean = false,
-    val records: List<RecyclingRecordItem> = defaultHistoryRecords()
+    val loadError: Boolean = false,
+    val records: List<RecyclingRecordItem> = emptyList()
 )
 
 fun defaultHistoryRecords(): List<RecyclingRecordItem> = listOf(
@@ -113,6 +121,7 @@ fun RecyclingHistoryScreen(
     modifier: Modifier = Modifier,
     uiState: RecyclingHistoryUiState = RecyclingHistoryUiState(),
     onBackClick: () -> Unit = {},
+    onRetry: () -> Unit = {},
     onItemClick: (RecyclingRecordItem) -> Unit = {},
 ) {
     Scaffold(
@@ -170,6 +179,20 @@ fun RecyclingHistoryScreen(
                         verticalArrangement = Arrangement.Center
                     ) {
                         CircularProgressIndicator(color = PrimaryPurple)
+                    }
+                }
+
+                uiState.loadError -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(text = stringResource(R.string.qn_history_load_error))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = onRetry) {
+                            Text(text = stringResource(R.string.qn_retry))
+                        }
                     }
                 }
 
@@ -305,13 +328,19 @@ private fun deviceTypeIcon(type: RecycledDeviceType): ImageVector = when (type) 
     RecycledDeviceType.SMARTPHONE -> Icons.Outlined.PhoneAndroid
     RecycledDeviceType.CHARGER -> Icons.Outlined.BatteryChargingFull
     RecycledDeviceType.LAPTOP -> Icons.Outlined.LaptopMac
+    RecycledDeviceType.TABLET -> Icons.Outlined.TabletMac
     RecycledDeviceType.ACCESSORIES -> Icons.Outlined.Headphones
+    RecycledDeviceType.OTHER -> Icons.Outlined.DevicesOther
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun RecyclingHistoryScreenPreview() {
     MaterialTheme {
-        RecyclingHistoryScreen()
+        RecyclingHistoryScreen(
+            uiState = RecyclingHistoryUiState(
+                totalDevices = 5, totalPoints = 510, records = defaultHistoryRecords()
+            )
+        )
     }
 }
