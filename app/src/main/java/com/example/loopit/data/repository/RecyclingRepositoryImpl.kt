@@ -8,7 +8,7 @@ import com.example.loopit.data.local.entity.RecyclingRecord
 import com.example.loopit.domain.model.RecyclingHistoryItem
 import com.example.loopit.domain.repository.RecyclingDetails
 import com.example.loopit.domain.repository.RecyclingRepository
-
+/**/
 class NotSignedInException : IllegalStateException("USER_NOT_SIGNED_IN")
 class DeviceNotFoundException : IllegalArgumentException("DEVICE_NOT_FOUND")
 class CollectionPointNotFoundException : IllegalArgumentException("COLLECTION_POINT_NOT_FOUND")

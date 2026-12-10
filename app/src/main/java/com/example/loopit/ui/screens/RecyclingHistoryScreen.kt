@@ -50,6 +50,7 @@ import com.example.loopit.ui.viewmodel.RecyclingViewModel
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+/**/
 
 val PrimaryPurple = Color(0xFF504DCC)
 val SoftPurpleBg = Color(0xFFEEEDFC)

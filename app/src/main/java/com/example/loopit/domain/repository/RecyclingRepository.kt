@@ -4,6 +4,7 @@ import com.example.loopit.data.local.entity.CollectionPoint
 import com.example.loopit.data.local.entity.Device
 import com.example.loopit.data.local.entity.RecyclingRecord
 import com.example.loopit.domain.model.RecyclingHistoryItem
+/**/
 
 data class RecyclingDetails(
     val device: Device,
