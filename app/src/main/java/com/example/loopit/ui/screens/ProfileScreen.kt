@@ -26,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -145,7 +144,7 @@ fun ProfileScreen(
     Scaffold(
         containerColor = BackgroundGray,
         bottomBar = {
-            ProfileBottomBar(
+            LoopitBottomBar(
                 selectedTab = "Profile",
                 onHomeClick = onHomeTabClick,
                 onMapClick = onMapTabClick,
@@ -445,71 +444,6 @@ private fun ProfileActionRow(
                 color = TextMuted
             )
         }
-    }
-}
-
-@Composable
-private fun ProfileBottomBar(
-    selectedTab: String,
-    onHomeClick: () -> Unit,
-    onMapClick: () -> Unit,
-    onRewardsClick: () -> Unit,
-    onProfileClick: () -> Unit
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ProfileBottomTabItem(
-                label = stringResource(R.string.reem_tab_home),
-                isSelected = selectedTab == "Home",
-                onClick = onHomeClick
-            )
-            ProfileBottomTabItem(
-                label = stringResource(R.string.reem_tab_map),
-                isSelected = selectedTab == "Map",
-                onClick = onMapClick
-            )
-            ProfileBottomTabItem(
-                label = stringResource(R.string.reem_tab_rewards),
-                isSelected = selectedTab == "Rewards",
-                onClick = onRewardsClick
-            )
-            ProfileBottomTabItem(
-                label = stringResource(R.string.reem_tab_profile),
-                isSelected = selectedTab == "Profile",
-                onClick = onProfileClick
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileBottomTabItem(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            color = if (isSelected) PurplePrimary else TextMuted,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-        )
     }
 }
 
