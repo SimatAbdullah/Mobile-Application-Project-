@@ -71,6 +71,9 @@ dependencies {
     implementation(libs.google.maps.compose)
     implementation(libs.google.play.services.location)
 
+    // Interactive Map - Salam
+    implementation("org.maplibre.gl:android-sdk:11.11.0")
+
     // Room Database
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

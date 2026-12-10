@@ -70,6 +70,13 @@ class CollectionPointViewModel(
         }
     }
 
+    // Update the selected device filter
+    fun updateDeviceFilter(device: String?) {
+        _mapUiState.update {
+            it.copy(selectedDevice = device)
+        }
+    }
+
     fun updateUserLocation(location: UserCoordinates?) {
         if (_mapUiState.value.userLocation == location) return
 
