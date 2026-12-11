@@ -1,101 +1,193 @@
-Loopit – System Architecture
+﻿# Loopit - System Architecture
+
 ![Loopit Architecture](architecture.png)
 
-1. Architecture Overview
+## 1. Architecture Overview
 
-Loopit is an e-waste recycling mobile application that helps users identify electronic devices, follow safe disposal instructions, locate recycling collection points, record recycling activities, and track rewards and environmental impact.
+Loopit uses a layered architecture that separates UI presentation, application logic, and data storage into three main layers: UI, Domain, and Data.
 
-The application is designed using Clean Architecture with three main layers: UI, Domain, and Data. This structure separates user interface components, business logic, and data management to improve maintainability, testability, and scalability.
+The application is developed using Kotlin, Jetpack Compose, and Room Database. It follows unidirectional data flow (UDF), where user actions are handled through ViewModels and updated states are displayed by the UI.
 
-2. Architecture Layers
+## 2. Architecture Layers
 
-2.1 UI Layer
+### 2.1 UI Layer
 
-Responsibility: Manages user interactions, displays application screens, and observes UI state using Jetpack Compose and ViewModels.
-
-Key Components:
-
-* Jetpack Compose screens: Login, Home, Identify Device, Device Result, Disposal Guidance, Pre-Disposal Checklist, Collection Map, Recycling History, Rewards, Statistics, and Profile.
-* ViewModels: AuthViewModel, RecyclingFlowViewModel, MapViewModel, and HistoryViewModel.
-* Navigation: AppNavHost, NavigationBar, and shared Material Design theme.
-
-Rule: The UI Layer must not directly access databases or implement data-storage logic.
-
-2.2 Domain Layer
-
-Responsibility: Contains the application’s business rules and coordinates operations between the UI and Data Layers.
+Responsibility: Displays application screens, handles user interactions, and manages UI state.
 
 Key Components:
 
-* Models: User, DeviceType, DisposalGuidance, ChecklistItem, CollectionPoint, and RecyclingActivity.
-* Use Cases: RegisterUserUseCase, SignInUseCase, GetDeviceTypesUseCase, GetGuidanceUseCase, GetChecklistUseCase, GetCollectionPointsUseCase, SaveRecyclingActivityUseCase, and GetActivityHistoryUseCase.
-* Repository Interfaces: AuthRepository, DeviceRepository, CollectionPointRepository, and ActivityRepository.
+- Jetpack Compose screens for authentication, device identification, disposal guidance, collection points, recycling, rewards, statistics, and account management.
+- AuthViewModel
+- ForgotPasswordViewModel
+- HomeViewModel
+- ProfileViewModel
+- EditProfileViewModel
+- DisposalViewModel
+- CollectionPointViewModel
+- RecyclingViewModel
+- RecyclingHistoryViewModel
+- RewardsViewModel
+- YourImpactViewModel
+- NotificationsViewModel
 
-Rule: The Domain Layer must remain independent of UI frameworks and specific database implementations.
+Navigation:
 
-2.3 Data Layer
+- MainActivity
+- AppNavGraph
+- Routes
 
-Responsibility: Handles data retrieval, storage, authentication, and communication with local and remote data sources.
+ViewModels manage screen states and coordinate data operations. Compose screens display the resulting state and forward user interactions through callbacks.
 
-Key Components:
+### 2.2 Domain Layer
 
-* Local Data Sources: JsonContentDataSource, DraftStorageDataSource, and LocationService.
-* Remote Data Sources: FirebaseAuthDataSource and FirestoreActivityDataSource.
-* Repository Implementations: AuthRepositoryImpl, DeviceRepositoryImpl, CollectionPointRepositoryImpl, and ActivityRepositoryImpl.
-* Data Mappers: DeviceMapper, PointMapper, and ActivityMapper.
+Responsibility: Defines application models, repository contracts, and collection point use cases.
 
-Rule: The Data Layer must not directly control UI navigation or presentation state.
+Domain Models:
 
-3. Unidirectional Data Flow
+- UserCoordinates
+- AcceptedDeviceModel
+- CollectionPointWithDistance
+- RecyclingHistoryItem
+- RewardsData
+- RewardEarningModel
+- RewardBadgeModel
+- RewardChallengeModel
 
-Example Screen: Pre-Disposal Checklist
+Repository Interfaces:
 
-UiState: Loading, Success, Error, checklist items, and completion progress.
+- UserRepository
+- DeviceRepository
+- CollectionPointsRepository
+- RecyclingRepository
+- RewardsRepository
+- ImpactRepository
 
-Events (UI → ViewModel):
+Use Cases:
 
-* Load checklist for the selected device.
-* Mark checklist items as completed or incomplete.
-* Continue after completing the required tasks.
+- GetCollectionPointsUseCase
+- GetCollectionPointDetailsUseCase
 
-Explanation:
+The repository interfaces provide contracts for accessing application data and reduce direct dependencies between presentation and storage components.
 
-When the user opens the Pre-Disposal Checklist screen, the UI sends an event to RecyclingFlowViewModel. The ViewModel invokes GetChecklistUseCase, which requests the required checklist through DeviceRepository. DeviceRepositoryImpl retrieves the relevant data from JsonContentDataSource and returns it through the Domain Layer. RecyclingFlowViewModel updates the UI state, and Jetpack Compose recomposes the screen to display the checklist items and completion progress.
+### 2.3 Data Layer
 
-4. Feature Walk-through: Pre-Disposal Checklist
+Responsibility: Manages local data storage, database operations, repository implementations, and supporting data services.
 
-Step 1 – UI Layer
+Local Database:
 
-The user taps “Start Pre-Disposal Checklist” on DisposalGuidanceScreen, triggering an event handled by RecyclingFlowViewModel.
+- Room Database (SQLite)
+- LoopitDatabase
+- DatabaseSeeder
 
-Step 2 – Domain Layer
+Database Entities:
 
-RecyclingFlowViewModel invokes GetChecklistUseCase with the selected device identifier.
+- User
+- Device
+- CollectionPoint
+- CollectionPointDevice
+- RecyclingRecord
+- Badge
+- Challenge
+- UserBadge
+- UserChallenge
 
-Step 3 – Domain Layer
+Data Access Objects:
 
-GetChecklistUseCase processes the request and calls DeviceRepository to retrieve the preparation tasks.
+- UserDao
+- DeviceDao
+- CollectionPointDao
+- CollectionPointDeviceDao
+- RecyclingRecordDao
+- BadgeDao
+- ChallengeDao
+- UserBadgeDao
+- UserChallengeDao
 
-Step 4 – Data Layer
+Repository Implementations:
 
-DeviceRepositoryImpl retrieves the checklist from JsonContentDataSource and maps it into ChecklistItem domain models.
+- UserRepositoryImpl
+- DeviceRepositoryImpl
+- CollectionPointsRepositoryImpl
+- RecyclingRepositoryImpl
+- RewardsRepositoryImpl
+- ImpactRepositoryImpl
 
-Step 5 – UI Layer
+Additional Data Components:
 
-The retrieved data returns to RecyclingFlowViewModel, which updates the checklist UiState.
+- NotificationsRepository
+- RecyclingHistoryRepository
+- RecyclingCompletionService
+- PasswordHasher
 
-Step 6 – UI Layer
+Room provides persistent local storage for user accounts, devices, collection points, recycling records, and rewards-related data.
 
-PreDisposalChecklistScreen observes the updated state and displays interactive checkboxes and completion progress.
+## 3. Unidirectional Data Flow (UDF)
 
-5. Architecture Diagram
+The application follows an event-driven flow for managing screen state.
 
-The following diagram illustrates the three-layer architecture and communication between the application components.
+Data Flow:
 
-6. Architecture Benefits
+User Action -> Compose Screen -> ViewModel -> Repository -> Room Database
 
-* Separation of Concerns: Each layer has clearly defined responsibilities.
-* Maintainability: Features can be modified independently.
-* Testability: Business logic can be tested separately from the user interface.
-* Scalability: Additional recycling services and data sources can be integrated.
-* Consistent State Management: ViewModels and unidirectional data flow ensure predictable interface updates.
+State Flow:
+
+Room Database -> Repository -> ViewModel -> UI State -> Compose Screen
+
+The ViewModel handles user events, performs the required operations, and updates the UI state. Jetpack Compose observes state changes and updates the displayed content.
+
+This approach separates presentation from data operations and supports consistent UI behavior.
+
+## 4. Feature Walk-through: Record Recycling
+
+### Step 1 - UI Layer
+
+The user selects an accepted device at a collection point and confirms the recycling operation through RecordRecyclingScreen.
+
+### Step 2 - ViewModel
+
+RecyclingViewModel handles the confirmation event, manages the saving state, and prevents repeated submissions while the operation is in progress.
+
+### Step 3 - Repository
+
+RecyclingRepository defines the recycling operation, while RecyclingRepositoryImpl handles its implementation and validates the selected user, device, and collection point.
+
+### Step 4 - Data Layer
+
+RecyclingCompletionService completes the recycling operation using a Room transaction. The recycling record is saved with its associated user, device, collection point, timestamp, and earned points. Eligible badges are also processed.
+
+### Step 5 - UI State Update
+
+The operation result is returned to RecyclingViewModel. After successful completion, the application navigates to the recycling confirmation screen.
+
+The saved record is reflected in recycling history, personal statistics, and rewards when the corresponding data is loaded.
+
+## 5. Supporting Components
+
+### Device Identification
+
+TeachableMachineClassifier supports AI-assisted device identification. Users can confirm the suggested device or select the correct device manually.
+
+### Notifications
+
+LoopitNotificationSender handles application notifications.
+
+RecyclingReminderWorker supports scheduled recycling reminders using WorkManager.
+
+RecyclingSession supports active-user tracking for notification-related operations.
+
+### Authentication and Data Isolation
+
+Authentication is implemented using locally stored user accounts and PasswordHasher.
+
+User-specific recycling records and rewards are associated with individual user accounts.
+
+## 6. Architecture Benefits
+
+- Separation of responsibilities between application layers.
+- Lifecycle-aware UI state management.
+- Persistent local data storage.
+- Account-specific data management.
+- Improved code maintainability.
+- Reusable repository interfaces and UI components.
+- Consistent navigation and state handling.
+

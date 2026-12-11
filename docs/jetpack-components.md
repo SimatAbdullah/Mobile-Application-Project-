@@ -1,20 +1,80 @@
-# Loopit — Jetpack Components and Libraries
+﻿# Loopit - Jetpack Components and Libraries
 
-This document contains the planned libraries for Loopit, matching section B3 of the Milestone 2 — Stage 2 report.
+This document describes the libraries and development tools configured in the final implementation of Loopit, based on app/build.gradle.kts and gradle/libs.versions.toml.
 
-| Library | Used for | Why we chose it |
+## 1. Jetpack Components and Core Libraries
+
+| Library | Version | Purpose in Loopit |
 | --- | --- | --- |
-| Jetpack Compose + Material 3 | Building Loopit screens, forms, cards, checklists, navigation bars, and shared themes. | Supports reusable UI components and consistent styling. State-based updates allow checklist progress, recycling history, and points to update when their underlying state changes. |
-| Navigation Compose | Managing authentication screens, bottom navigation, and the recycling journey. | Provides navigation and back-stack management within the Compose app. Passing device and collection-point IDs keeps navigation consistent with the routes defined in A4. |
-| Lifecycle ViewModel Compose + Lifecycle Runtime Compose | Managing screen state and observing ViewModel StateFlow values. | Keeps screen logic separate from composables and retains ViewModel state during configuration changes. Lifecycle-aware collection updates visible screens without unnecessarily collecting flows in the background. |
-| Kotlin Coroutines + Flow | Loading local content, handling asynchronous operations, and exposing changing UI state. | Allows repository operations to run without blocking the UI when dispatched appropriately. StateFlow provides a consistent stream of loading, success, and error states for Loopit screens. |
-| Kotlinx Serialization - JSON | Converting bundled device categories, disposal guidance, checklists, and collection-point JSON into Kotlin data objects. | Fits the planned JsonContentDataSource and keeps reference content separate from screen code. Bundled content can be read without requiring a network request. |
-| Jetpack Preferences DataStore | Implementing DraftStorageDataSource for small draft values, such as the selected device ID and checklist progress. | Preserves lightweight progress between app sessions using asynchronous storage. Its key-value approach fits these small values without requiring relational tables. |
-| Firebase Authentication | Account registration, email/password login, password reset, and sign-out. | Matches the planned FirebaseAuthDataSource and centralizes authentication through one service, reducing the need to build a custom authentication backend. |
-| Cloud Firestore | Storing user-linked recycling activities and retrieving recycling history through FirestoreActivityDataSource. | Supports persistent cloud records and queries for each user’s activity. Cached data and offline persistence can support access to previously loaded history during connectivity interruptions. |
-| Google Maps Compose | Displaying collection-point locations and selectable markers on the map. | Integrates map components with Compose. It can display coordinates from the selected Saudi dataset while allowing users to select a point and open its details. |
-| Google Play Services Location | Obtaining the user’s location through the planned LocationService, after permission is granted. | Supplies location coordinates that Loopit can use to calculate distances and prioritize nearby collection points. Collection-point information remains sourced from the project’s dataset. |
-| CameraX | Capturing a device photograph from the Identify Device screen. | Supports an in-app camera capture flow that can be connected to the device-identification process. It handles photo capture; classification requires a separately defined recognition method. |
-| JUnit + Kotlin Coroutines Test | Testing use cases and asynchronous ViewModel state changes with fake repositories. | Enables repeatable tests for checklist completion, activity validation, and loading/error states without depending on live Firebase services. |
-| Compose UI Test | Testing screen interactions and visible results. | Can verify that incomplete checklists disable Continue, validation messages appear, and navigation actions display the expected screen. It checks the Compose UI through its semantics. |
+| Jetpack Compose | BOM 2026.02.01 | Building declarative screens and reusable UI components. |
+| Material 3 | Managed by Compose BOM | Providing consistent UI components, forms, cards, buttons, and themes. |
+| Material Icons Extended | Managed by Compose BOM | Providing icons for navigation and application features. |
+| Activity Compose | 1.13.0 | Integrating Jetpack Compose with MainActivity and Android activity APIs. |
+| Navigation Compose | 2.9.7 | Managing screen destinations, navigation arguments, bottom navigation, and back-stack behavior. |
+| Lifecycle ViewModel Compose | 2.11.0 | Managing screen state and coordinating application operations. |
+| Lifecycle Runtime Compose | 2.11.0 | Supporting lifecycle-aware observation of UI state. |
+| Lifecycle Runtime KTX | 2.11.0 | Supporting lifecycle-related Kotlin operations. |
+| Android Core KTX | 1.19.1 | Providing Kotlin extensions for Android APIs. |
+| Kotlin Coroutines and Flow | 1.10.2 | Handling asynchronous operations and observable UI state. |
+| Room Database | 2.8.4 | Providing persistent local storage for user accounts, devices, collection points, recycling records, and rewards. |
+| WorkManager | 2.12.0 | Scheduling background recycling reminders. |
 
+## 2. Map and Location Libraries
+
+| Library | Version | Purpose |
+| --- | --- | --- |
+| Google Maps Compose | 6.12.0 | Configured dependency for Compose-based map functionality. |
+| Google Play Services Location | 21.3.0 | Supporting access to user location for collection point features. |
+| MapLibre Android SDK | 11.11.0 | Supporting the interactive collection point map. |
+
+Collection point information is stored locally in Room. Distance calculations and accepted device information support collection point selection.
+
+## 3. Device Identification Libraries
+
+| Library | Version | Purpose |
+| --- | --- | --- |
+| ML Kit Image Labeling | 17.0.9 | Configured for general image labeling. |
+| ML Kit Custom Image Labeling | 17.0.3 | Configured for custom image labeling. |
+| LiteRT / TensorFlow Lite | 1.4.2 | Supporting machine learning model inference on the device. |
+
+Device identification supports camera capture, gallery selection, and manual device selection.
+
+AI-assisted suggestions require user confirmation before continuing with the recycling process.
+
+## 4. Testing Libraries
+
+| Library | Version | Purpose |
+| --- | --- | --- |
+| JUnit | 4.13.2 | Supporting local unit testing. |
+| AndroidX JUnit | 1.3.0 | Supporting Android instrumented testing. |
+| Espresso | 3.7.0 | Supporting Android UI testing. |
+| Compose UI Test JUnit4 | Managed by Compose BOM | Supporting automated testing of Compose UI components. |
+
+These libraries are configured in the project for testing. Their inclusion does not indicate that every feature has been covered by automated tests.
+
+Manual functional testing was also performed using an Android emulator.
+
+## 5. Development and Build Configuration
+
+| Component | Version |
+| --- | --- |
+| Kotlin | 2.2.10 |
+| Android Gradle Plugin | 9.3.3 |
+| Kotlin Symbol Processing (KSP) | 2.3.10 |
+| Minimum SDK | 26 |
+| Compile SDK | 37 |
+| Target SDK | 37 |
+| Java Compatibility | 11 |
+| Application Version | 1.0 |
+
+KSP is used with the Room compiler to generate database-related implementation code. Room schema export is configured in the application build file.
+
+## 6. Changes from the Initial Design
+
+The initial design proposed Firebase Authentication, Cloud Firestore, JSON data sources, Preferences DataStore, and CameraX.
+
+The final application uses Room for local account management and persistent application data, together with Android camera and gallery integration.
+
+Firebase Authentication, Cloud Firestore, JSON serialization, Preferences DataStore, and CameraX are not declared as direct dependencies in the final application build configuration.
+
+The final implementation reflects the libraries configured in the current Android project rather than the original planned architecture.
