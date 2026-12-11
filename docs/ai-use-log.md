@@ -7,11 +7,11 @@ AI use log.id
 | Stage 2, Wk 10 | Claude | GitHub Issues | We divided the Milestone 2 tasks ourselves. We asked for help wording the issue titles and descriptions and for steps to create them. We created the issues on GitHub and set the owners according to our own split. |
 | Stage 2, Wk 10 | Claude | README.md | We asked for help with the wording of the app description.|
 | Stage 2, Wk 10 | Claude | Pull request workflow | We asked how pull requests, reviews and merges work on GitHub, then did them ourselves. |
-| Stage 2, Wk 10 | ChatGPT | B1: Part A revision (Symat) | Used ChatGPT to help word the B1 documentation stating that no Stage 1 feedback was received. We reviewed the wording for accuracy. |
-| Stage 2, Wk 10 | ChatGPT | B2: Architecture diagram (Salam) | Used to understand the UI / Domain / Data layers and get ideas for the diagram structure. We drew and finalized the diagram ourselves. |
-| Stage 2, Wk 10 | ChatGPT | B2: Layer responsibilities and Unidirectional Data Flow (Miad) | Used to understand the responsibilities of each layer and to help word the explanation. We adapted it to our own app and screens. |
-| Stage 2, Wk 10 | ChatGPT | B2: Walk-through of one feature (Dalia) | Used to help structure the step-by-step walk-through. We replaced the content with our real class and function names and checked it against the architecture diagram. |
-| Stage 2, Wk 10 | ChatGPT | B3: Jetpack components and libraries (Qunoot) | Used to learn about Jetpack libraries and help word the reasons for choosing each one. We selected the libraries and justified them for our own app. |
+| Stage 2, Wk 10 | ChatGPT | B1: Part A revision  | Used ChatGPT to help word the B1 documentation stating that no Stage 1 feedback was received. We reviewed the wording for accuracy. |
+| Stage 2, Wk 10 | ChatGPT | B2: Architecture diagram  | Used to understand the UI / Domain / Data layers and get ideas for the diagram structure. We drew and finalized the diagram ourselves. |
+| Stage 2, Wk 10 | ChatGPT | B2: Layer responsibilities and Unidirectional Data Flow  | Used to understand the responsibilities of each layer and to help word the explanation. We adapted it to our own app and screens. |
+| Stage 2, Wk 10 | ChatGPT | B2: Walk-through of one feature  | Used to help structure the step-by-step walk-through. We replaced the content with our real class and function names and checked it against the architecture diagram. |
+| Stage 2, Wk 10 | ChatGPT | B3: Jetpack components and libraries  | Used to learn about Jetpack libraries and help word the reasons for choosing each one. We selected the libraries and justified them for our own app. |
 | Milestone 3A, Wk 12 | ChatGPT | Section 4: Relationships | Reviewed relationship types, foreign keys and junction tables against the relational schema and ER diagram; the team checked and confirmed the final content. |
 | Milestone 3A, Wk 12 | ChatGPT | Section 2: ER Diagram | Assisted with initial Mermaid diagram code; the ER diagram was created in draw.io and reviewed by the team. |
 | Milestone 3A, Wk 12 | ChatGPT | Section 1: Entities at a Glance | Helped explain and review database entities and their relevance; the team checked the choices against Milestone 2 features and the other database sections. |
