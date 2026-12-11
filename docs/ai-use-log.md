@@ -12,3 +12,27 @@ AI use log.id
 | Stage 2, Wk 10 | ChatGPT | B2: Layer responsibilities and Unidirectional Data Flow (Miad) | Used to understand the responsibilities of each layer and to help word the explanation. We adapted it to our own app and screens. |
 | Stage 2, Wk 10 | ChatGPT | B2: Walk-through of one feature (Dalia) | Used to help structure the step-by-step walk-through. We replaced the content with our real class and function names and checked it against the architecture diagram. |
 | Stage 2, Wk 10 | ChatGPT | B3: Jetpack components and libraries (Qunoot) | Used to learn about Jetpack libraries and help word the reasons for choosing each one. We selected the libraries and justified them for our own app. |
+| Milestone 3A, Wk 12 | ChatGPT | Section 4: Relationships | Reviewed relationship types, foreign keys and junction tables against the relational schema and ER diagram; the team checked and confirmed the final content. |
+| Milestone 3A, Wk 12 | ChatGPT | Section 2: ER Diagram | Assisted with initial Mermaid diagram code; the ER diagram was created in draw.io and reviewed by the team. |
+| Milestone 3A, Wk 12 | ChatGPT | Section 1: Entities at a Glance | Helped explain and review database entities and their relevance; the team checked the choices against Milestone 2 features and the other database sections. |
+| Milestone 3B, Wk 13 | Gemini | DisposalGuidanceScreen.kt | Assisted with a Jetpack Compose disposal guidance screen and Preview; the team corrected package/import issues and verified Preview and build. |
+| Milestone 3B, Wk 13 | Gemini | PreDisposalChecklistScreen.kt | Assisted with a Compose checklist, toggleable items and progress indicator; the team corrected package/import issues and verified Preview and build. |
+| Milestone 3B, Wk 13 | Gemini | EditProfileScreen.kt | Assisted with profile editing UI, validation, Save/Cancel and Preview; the team corrected package/import issues and verified Preview and build. |
+| Milestone 3B, Wk 13 | ChatGPT | CollectionMapScreen.kt | Assisted with Compose map-screen layout, search, cards, navigation and Preview; the team revised navigation tabs, accepted-device cards and build errors. |
+| Milestone 3B, Wk 13 | ChatGPT | CollectionPointDetailsScreen.kt | Assisted with collection point details, location, accepted-device chips and action buttons; the team checked design fidelity in Preview. |
+| Milestone 3B, Wk 13 | ChatGPT | CollectionPointUiState.kt, CollectionPointViewModel.kt, CollectionPointViewModelFactory.kt | AI-generated supporting collection point state, data-loading and ViewModel initialization code; the team verified files were integrated and Gradle build succeeded. |
+| Milestone 3B, Wk 13 | ChatGPT | IdentifyDeviceScreen.kt | Assisted with device-selection UI, camera/gallery, AI suggestions and result screen; the team integrated and tested the model and verified the build. |
+| Milestone 3B, Wk 13 | ChatGPT | NotificationsScreen.kt | Assisted with Compose notification toggles, layout and navigation callback; the team reviewed the screen and verified the build. |
+| Milestone 3B, Wk 13 | ChatGPT | AccountSettingsScreen.kt | Assisted with profile, password, notifications and logout action UI; the team reviewed the layout and verified the build. |
+| Milestone 3B, Wk 13 | ChatGPT | TeachableMachineClassifier.kt | Assisted with custom LiteRT image preprocessing and classification; the team trained/exported the model, tested it and investigated the 16 KB warning. |
+| Milestone 3B, Wk 13 | ChatGPT | DatabaseSeeder.kt, LoopitDatabase.kt | Assisted with adding the Other Devices category and Room migration from version 1 to 2; the team reviewed changes and verified build. |
+| Milestone 3B, Wk 13 | ChatGPT | YourImpactScreen.kt | Assisted with metric cards, activity sections, UI layout and Preview; the team adjusted spacing/colors and verified Preview and build. |
+| Milestone 3B, Wk 13 | ChatGPT | HomeScreen.kt | Assisted with layout, cards, icons and Preview; the team checked package names, callbacks, spacing and build. |
+| Milestone 3B, Wk 13 | ChatGPT | ProfileScreen.kt | Assisted with profile cards, layout and Preview; the team checked navigation, UI consistency and build. |
+| Milestone 3B, Wk 13 | ChatGPT / Gemini | RecordRecyclingScreen.kt | Assisted with Compose device selection, validation, confirmation and Preview; the team corrected package/icons/imports, dropdown validation and build. |
+| Milestone 3B, Wk 13 | ChatGPT / Gemini | RecyclingConfirmationScreen.kt | Assisted with confirmation screen, points, actions and Preview; the team matched project styling, checked callbacks and verified build. |
+| Milestone 3B, Wk 13 | ChatGPT / Gemini | RecyclingHistoryScreen.kt | Assisted with history records, summary, loading/empty states and Preview; the team checked file names, list states, styling and build. |
+| Milestone 3B, Wk 13 | ChatGPT | LoginScreen.kt | Assisted with login UI and callbacks; the team reviewed the UI and navigation. |
+| Milestone 3B, Wk 13 | ChatGPT | CreateAccountScreen.kt | Assisted with sign-up UI and input fields; the team reviewed the UI and navigation. |
+| Milestone 3B, Wk 13 | ChatGPT | ForgotPasswordScreen.kt | Assisted with recovery UI and reset callbacks; the team reviewed reset behavior. |
+| Milestone 3B, Wk 13 | ChatGPT | AppNavGraph.kt, Routes.kt | Assisted with route and navigation structure; the team reviewed destinations and checked build. |
