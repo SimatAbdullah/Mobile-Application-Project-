@@ -26,9 +26,9 @@ AI use log.id
 | Milestone 3B, Wk 13 | ChatGPT | AccountSettingsScreen.kt | Assisted with profile, password, notifications and logout action UI; the team reviewed the layout and verified the build. |
 | Milestone 3B, Wk 13 | ChatGPT | TeachableMachineClassifier.kt | Assisted with custom LiteRT image preprocessing and classification; the team trained/exported the model, tested it and investigated the 16 KB warning. |
 | Milestone 3B, Wk 13 | ChatGPT | DatabaseSeeder.kt, LoopitDatabase.kt | Assisted with adding the Other Devices category and Room migration from version 1 to 2; the team reviewed changes and verified build. |
-| Milestone 3B, Wk 13 | ChatGPT | YourImpactScreen.kt | Assisted with metric cards, activity sections, UI layout and Preview; the team adjusted spacing/colors and verified Preview and build. |
-| Milestone 3B, Wk 13 | ChatGPT | HomeScreen.kt | Assisted with layout, cards, icons and Preview; the team checked package names, callbacks, spacing and build. |
-| Milestone 3B, Wk 13 | ChatGPT | ProfileScreen.kt | Assisted with profile cards, layout and Preview; the team checked navigation, UI consistency and build. |
+| Milestone 3B, Wk 13 | Gemini | YourImpactScreen.kt | Assisted with metric cards, activity sections, UI layout and Preview; the team adjusted spacing/colors and verified Preview and build. |
+| Milestone 3B, Wk 13 | Gemini | HomeScreen.kt | Assisted with layout, cards, icons and Preview; the team checked package names, callbacks, spacing and build. |
+| Milestone 3B, Wk 13 | Gemini | ProfileScreen.kt | Assisted with profile cards, layout and Preview; the team checked navigation, UI consistency and build. |
 | Milestone 3B, Wk 13 | ChatGPT / Gemini | RecordRecyclingScreen.kt | Assisted with Compose device selection, validation, confirmation and Preview; the team corrected package/icons/imports, dropdown validation and build. |
 | Milestone 3B, Wk 13 | ChatGPT / Gemini | RecyclingConfirmationScreen.kt | Assisted with confirmation screen, points, actions and Preview; the team matched project styling, checked callbacks and verified build. |
 | Milestone 3B, Wk 13 | ChatGPT / Gemini | RecyclingHistoryScreen.kt | Assisted with history records, summary, loading/empty states and Preview; the team checked file names, list states, styling and build. |
