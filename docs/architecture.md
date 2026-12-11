@@ -1,4 +1,4 @@
-﻿# Loopit - System Architecture
+# Loopit - System Architecture
 
 ![Loopit Architecture](architecture.png)
 
@@ -191,3 +191,11 @@ User-specific recycling records and rewards are associated with individual user 
 - Reusable repository interfaces and UI components.
 - Consistent navigation and state handling.
 
+
+## Final Architecture Refinements
+
+- Separated screen rendering from state management using Route and Screen composables.
+- Added AppFlowViewModel to handle collection point updates and accepted device ID retrieval.
+- Removed direct Room DAO calls from AppNavGraph.
+- Used string resource IDs for collection point and rewards error states.
+- Retained local UI state in routes where appropriate.

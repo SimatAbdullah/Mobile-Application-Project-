@@ -90,6 +90,8 @@ fun ProfileRoute(
     onAccountSettingsClick: () -> Unit = {},
     onConfirmLogoutClick: () -> Unit = {}
 ) {
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
     val context = LocalContext.current.applicationContext
     val factory = remember(context) { ProfileViewModelFactory(context) }
     val profileViewModel: ProfileViewModel = viewModel(
@@ -103,6 +105,9 @@ fun ProfileRoute(
 
     ProfileScreen(
         uiState = uiState,
+        showLogoutDialog = showLogoutDialog,
+        onShowLogoutDialog = { showLogoutDialog = true },
+        onDismissLogoutDialog = { showLogoutDialog = false },
         onHomeTabClick = onHomeTabClick,
         onMapTabClick = onMapTabClick,
         onRewardsTabClick = onRewardsTabClick,
@@ -121,6 +126,9 @@ fun ProfileRoute(
 @Composable
 fun ProfileScreen(
     uiState: ProfileUiState,
+    showLogoutDialog: Boolean = false,
+    onShowLogoutDialog: () -> Unit = {},
+    onDismissLogoutDialog: () -> Unit = {},
     onHomeTabClick: () -> Unit,
     onMapTabClick: () -> Unit,
     onRewardsTabClick: () -> Unit,
@@ -134,7 +142,7 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {}
 ) {
-    var showLogoutDialog by remember { mutableStateOf(false) }
+
 
     val fallbackName = stringResource(R.string.reem_profile_default_user)
     val displayName = uiState.fullName.ifBlank { fallbackName }
@@ -317,7 +325,7 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(2.dp))
 
             OutlinedButton(
-                onClick = { showLogoutDialog = true },
+                onClick = onShowLogoutDialog,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -338,7 +346,7 @@ fun ProfileScreen(
 
         if (showLogoutDialog) {
             AlertDialog(
-                onDismissRequest = { showLogoutDialog = false },
+                onDismissRequest = onDismissLogoutDialog,
                 containerColor = Color.White,
                 title = {
                     Text(
@@ -358,7 +366,7 @@ fun ProfileScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            showLogoutDialog = false
+                            onDismissLogoutDialog()
                             onConfirmLogoutClick()
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -376,7 +384,7 @@ fun ProfileScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showLogoutDialog = false }) {
+                    TextButton(onClick = onDismissLogoutDialog) {
                         Text(
                             text = stringResource(R.string.dalia_cancel),
                             color = TextMuted,

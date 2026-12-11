@@ -245,4 +245,15 @@
     <string name="collection_details_ok">OK</string>
     <string name="collection_details_select_device">Select a Device</string>
     <string name="collection_details_cancel">Cancel</string>
+    <string name="nav_recycling_details_error">Unable to retrieve recycling details.</string>
+    <string name="nav_demo_directions_unavailable">Directions are unavailable for demo locations</string>
+    <string name="nav_invalid_collection_point">Invalid collection point</string>
+    <string name="error_load_collection_points">Unable to load collection points.</string>
+    <string name="error_collection_point_not_found">Collection point not found.</string>
+    <string name="error_load_collection_details">Unable to load collection point details.</string>
+    <string name="error_rewards_sign_in">Please sign in to view your rewards.</string>
+    <string name="error_load_rewards">Unable to load rewards. Please try again.</string>
+    <string name="cd_map_my_location">My location</string>
+    <string name="cd_map_zoom_in">Zoom in</string>
+    <string name="cd_map_zoom_out">Zoom out</string>
 </resources>

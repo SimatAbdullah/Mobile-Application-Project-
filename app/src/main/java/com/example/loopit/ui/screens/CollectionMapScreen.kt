@@ -1,5 +1,9 @@
 package com.example.loopit.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -92,7 +96,7 @@ private val MapTextMuted = Color(0xFF7A7A8C)
 private val MapPurpleLight = Color(0xFFF3EFFE)
 
 @Composable
-fun CollectionMapScreen(
+fun CollectionMapRoute(
     viewModel: CollectionPointViewModel,
     onPointClick: (Int) -> Unit,
 
@@ -196,7 +200,7 @@ fun CollectionMapScreen(
         }
     }
 
-    CollectionMapContent(
+    CollectionMapScreen(
         uiState = uiState,
         onSearchQueryChange = viewModel::updateSearchQuery,
         onDeviceFilterChange = viewModel::updateDeviceFilter,
@@ -213,7 +217,7 @@ fun CollectionMapScreen(
 }
 
 @Composable
-private fun CollectionMapContent(
+fun CollectionMapScreen(
     uiState: CollectionMapUiState,
     onSearchQueryChange: (String) -> Unit,
     onDeviceFilterChange: (String?) -> Unit = {},
@@ -258,8 +262,12 @@ private fun CollectionMapContent(
                         .clickable(onClick = onBackClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    val mapAccessibilityLabel = stringResource(R.string.qn_back)
+                Text(
                         text = "←",
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = mapAccessibilityLabel
+                    },
                         fontSize = 24.sp,
                         color = MapTextDark
                     )
@@ -417,7 +425,7 @@ private fun CollectionMapContent(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = uiState.errorMessage.orEmpty(),
+                            text = uiState.errorMessage?.let { stringResource(it) }.orEmpty(),
                             color = MaterialTheme.colorScheme.error
                         )
 
@@ -787,9 +795,10 @@ fun InteractiveMap(
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        // Draw the location icon
+                        val locationAccessibilityLabel = stringResource(R.string.cd_map_my_location)
+                    // Draw the location icon
                         Canvas(
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(22.dp).clearAndSetSemantics { contentDescription = locationAccessibilityLabel }
                         ) {
                             val centerPoint = Offset(
                                 size.width / 2,
@@ -890,8 +899,12 @@ fun InteractiveMap(
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Text(
+                        val mapAccessibilityLabel = stringResource(R.string.cd_map_zoom_in)
+                Text(
                             text = "+",
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = mapAccessibilityLabel
+                    },
                             fontSize = 24.sp,
                             color = PrimaryColor
                         )
@@ -916,8 +929,12 @@ fun InteractiveMap(
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Text(
+                        val mapAccessibilityLabel = stringResource(R.string.cd_map_zoom_out)
+                Text(
                             text = "−",
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = mapAccessibilityLabel
+                    },
                             fontSize = 24.sp,
                             color = PrimaryColor
                         )
@@ -1218,7 +1235,7 @@ private fun MapNavIcon(
 @Composable
 private fun CollectionMapPreview() {
     MaterialTheme {
-        CollectionMapContent(
+        CollectionMapScreen(
             uiState = CollectionMapUiState(
                 isLoading = false,
                 collectionPoints = listOf(

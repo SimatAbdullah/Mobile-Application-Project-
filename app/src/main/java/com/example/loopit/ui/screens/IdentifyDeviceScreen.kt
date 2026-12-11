@@ -59,7 +59,7 @@ private val deviceCategories = listOf(
 )
 
 @Composable
-fun IdentifyDeviceScreen(
+fun IdentifyDeviceRoute(
     onBackClick: () -> Unit = {},
     onContinueToDisposalGuidance: (String) -> Unit = {},
     onTakePhotoClick: (() -> Unit)? = null
@@ -105,6 +105,12 @@ fun IdentifyDeviceScreen(
     }
 
     val context = LocalContext.current
+    val resource_qn_identify_analyzing = stringResource(R.string.qn_identify_analyzing)
+    val resource_qn_identify_ai_verify = stringResource(R.string.qn_identify_ai_verify)
+    val resource_qn_identify_low_confidence = stringResource(R.string.qn_identify_low_confidence)
+    val resource_qn_identify_analysis_error = stringResource(R.string.qn_identify_analysis_error)
+    val resource_qn_identify_no_photo = stringResource(R.string.qn_identify_no_photo)
+    val resource_qn_identify_gallery_error = stringResource(R.string.qn_identify_gallery_error)
     val analysisScope = rememberCoroutineScope()
 
     fun clearPhotoState() {
@@ -127,7 +133,7 @@ fun IdentifyDeviceScreen(
         suggestionConfidence = 0f
         imageLabels = emptyList()
         showLabelDetails = false
-        photoMessage = context.getString(R.string.qn_identify_analyzing)
+        photoMessage = resource_qn_identify_analyzing
 
         analysisScope.launch {
             try {
@@ -153,14 +159,14 @@ fun IdentifyDeviceScreen(
                         suggestedDevice = candidate.label
                         suggestionConfidence = candidate.score
 
-                        photoMessage = context.getString(R.string.qn_identify_ai_verify)
+                        photoMessage = resource_qn_identify_ai_verify
                     } else {
-                        photoMessage = context.getString(R.string.qn_identify_low_confidence)
+                        photoMessage = resource_qn_identify_low_confidence
                     }
                 }
             } catch (error: Exception) {
                 if (requestId == analysisRequestId) {
-                    photoMessage = context.getString(R.string.qn_identify_analysis_error)
+                    photoMessage = resource_qn_identify_analysis_error
                 }
 
                 android.util.Log.e(
@@ -180,7 +186,7 @@ fun IdentifyDeviceScreen(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { photo ->
         if (photo == null) {
-            photoMessage = context.getString(R.string.qn_identify_no_photo)
+            photoMessage = resource_qn_identify_no_photo
         } else {
             clearPhotoState()
             capturedPhoto = photo
@@ -203,10 +209,86 @@ fun IdentifyDeviceScreen(
                 capturedPhoto = photo
                 analyzeImage(photo)
             } catch (_: Exception) {
-                photoMessage = context.getString(R.string.qn_identify_gallery_error)
+                photoMessage = resource_qn_identify_gallery_error
             }
         }
     }
+
+    IdentifyDeviceScreen(
+        selectedDevice = selectedDevice,
+        otherDeviceName = otherDeviceName,
+        capturedPhoto = capturedPhoto,
+        suggestedDevice = suggestedDevice,
+        suggestionConfidence = suggestionConfidence,
+        photoMessage = photoMessage,
+        imageLabels = imageLabels,
+        showLabelDetails = showLabelDetails,
+        isAnalyzing = isAnalyzing,
+        onBackClick = {
+            if (selectedDevice != null) {
+                selectedDevice = null
+                clearPhotoState()
+            } else {
+                clearPhotoState()
+                onBackClick()
+            }
+        },
+        onTakePhotoClick = {
+            if (onTakePhotoClick != null) {
+                onTakePhotoClick()
+            } else {
+                cameraLauncher.launch(null)
+            }
+        },
+        onGalleryClick = {
+            galleryLauncher.launch("image/*")
+        },
+        onConfirmSuggestion = { suggestion ->
+            selectedDevice = suggestion
+            suggestedDevice = null
+        },
+        onToggleLabelDetails = {
+            showLabelDetails = !showLabelDetails
+        },
+        onDeviceSelected = { device ->
+            selectedDevice = device
+            otherDeviceName = ""
+            suggestedDevice = null
+            photoMessage = null
+            imageLabels = emptyList()
+        },
+        onOtherDeviceNameChange = {
+            otherDeviceName = it.take(80)
+        },
+        onContinueToDisposalGuidance = onContinueToDisposalGuidance,
+        onResetSelection = {
+            selectedDevice = null
+            clearPhotoState()
+        }
+    )
+}
+
+@Composable
+fun IdentifyDeviceScreen(
+    selectedDevice: String? = null,
+    otherDeviceName: String = "",
+    capturedPhoto: Bitmap? = null,
+    suggestedDevice: String? = null,
+    suggestionConfidence: Float = 0f,
+    photoMessage: String? = null,
+    imageLabels: List<String> = emptyList(),
+    showLabelDetails: Boolean = false,
+    isAnalyzing: Boolean = false,
+    onBackClick: () -> Unit = {},
+    onTakePhotoClick: () -> Unit = {},
+    onGalleryClick: () -> Unit = {},
+    onConfirmSuggestion: (String) -> Unit = {},
+    onToggleLabelDetails: () -> Unit = {},
+    onDeviceSelected: (String) -> Unit = {},
+    onOtherDeviceNameChange: (String) -> Unit = {},
+    onContinueToDisposalGuidance: (String) -> Unit = {},
+    onResetSelection: () -> Unit = {}
+) {
 
     Column(
         modifier = Modifier
@@ -223,15 +305,7 @@ fun IdentifyDeviceScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
-                onClick = {
-                    if (selectedDevice != null) {
-                        selectedDevice = null
-                        clearPhotoState()
-                    } else {
-                        clearPhotoState()
-                        onBackClick()
-                    }
-                },
+                onClick = onBackClick,
                 modifier = Modifier.offset(x = (-12).dp)
             ) {
                 Icon(
@@ -281,13 +355,7 @@ fun IdentifyDeviceScreen(
                     .clickable(
                         enabled = !isAnalyzing,
                         role = Role.Button,
-                        onClick = {
-                            if (onTakePhotoClick != null) {
-                                onTakePhotoClick()
-                            } else {
-                                cameraLauncher.launch(null)
-                            }
-                        }
+                        onClick = onTakePhotoClick
                     ),
                 shape = RoundedCornerShape(18.dp),
                 color = identifySoftPurple,
@@ -342,9 +410,7 @@ fun IdentifyDeviceScreen(
             Spacer(Modifier.height(12.dp))
 
             OutlinedButton(
-                onClick = {
-                    galleryLauncher.launch("image/*")
-                },
+                onClick = onGalleryClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -441,10 +507,7 @@ fun IdentifyDeviceScreen(
                         Spacer(Modifier.height(12.dp))
 
                         Button(
-                            onClick = {
-                                selectedDevice = suggestion
-                                suggestedDevice = null
-                            },
+                            onClick = { onConfirmSuggestion(suggestion) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = identifyPurple
@@ -467,9 +530,7 @@ fun IdentifyDeviceScreen(
 
             if (imageLabels.isNotEmpty()) {
                 TextButton(
-                    onClick = {
-                        showLabelDetails = !showLabelDetails
-                    }
+                    onClick = onToggleLabelDetails
                 ) {
                     Text(
                         text = if (showLabelDetails) {
@@ -534,13 +595,7 @@ fun IdentifyDeviceScreen(
                 IdentifyDeviceOption(
                     device = device,
                     enabled = !isAnalyzing,
-                    onClick = {
-                        selectedDevice = device
-                        otherDeviceName = ""
-                        suggestedDevice = null
-                        photoMessage = null
-                        imageLabels = emptyList()
-                    }
+                    onClick = { onDeviceSelected(device) }
                 )
 
                 Spacer(Modifier.height(10.dp))
@@ -619,9 +674,7 @@ fun IdentifyDeviceScreen(
 
                         OutlinedTextField(
                             value = otherDeviceName,
-                            onValueChange = {
-                                otherDeviceName = it.take(80)
-                            },
+                            onValueChange = onOtherDeviceNameChange,
                             label = {
                                 Text(stringResource(R.string.qn_identify_device_name))
                             },
@@ -687,10 +740,7 @@ fun IdentifyDeviceScreen(
             Spacer(Modifier.height(12.dp))
 
             TextButton(
-                onClick = {
-                    selectedDevice = null
-                    clearPhotoState()
-                },
+                onClick = onResetSelection,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(

@@ -38,6 +38,23 @@ private val accountDivider = Color(0xFFE1E2E9)
 private val accountArrow = Color(0xFF626570)
 
 @Composable
+fun AccountSettingsRoute(
+    onBackClick: () -> Unit,
+    onEditProfileClick: () -> Unit,
+    onChangePasswordClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    onLogoutClick: () -> Unit
+) {
+    AccountSettingsScreen(
+        onBackClick = onBackClick,
+        onEditProfileClick = onEditProfileClick,
+        onChangePasswordClick = onChangePasswordClick,
+        onNotificationsClick = onNotificationsClick,
+        onLogoutClick = onLogoutClick
+    )
+}
+
+@Composable
 fun AccountSettingsScreen(
     onBackClick: () -> Unit,
     onEditProfileClick: () -> Unit = {},
