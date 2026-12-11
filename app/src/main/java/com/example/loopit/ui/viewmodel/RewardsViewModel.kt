@@ -1,6 +1,7 @@
 
 package com.example.loopit.ui.viewmodel
 
+import com.example.loopit.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.loopit.domain.repository.RewardsRepository
@@ -32,7 +33,7 @@ class RewardsViewModel(
         // Validate the current user
         if (userId.isBlank()) {
             _uiState.value = RewardsUiState(
-                errorMessage = "Please sign in to view your rewards."
+                errorMessage = R.string.error_rewards_sign_in
             )
             return
         }
@@ -64,7 +65,7 @@ class RewardsViewModel(
                 // Handle errors while loading rewards
                 _uiState.value = RewardsUiState(
                     isLoading = false,
-                    errorMessage = "Unable to load rewards. Please try again."
+                    errorMessage = R.string.error_load_rewards
                 )
             }
         }

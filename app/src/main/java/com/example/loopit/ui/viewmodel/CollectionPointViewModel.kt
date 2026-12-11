@@ -1,5 +1,6 @@
 package com.example.loopit.ui.viewmodel
 
+import com.example.loopit.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.loopit.domain.model.UserCoordinates
@@ -57,7 +58,7 @@ class CollectionPointViewModel(
                 _mapUiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Unable to load collection points."
+                        errorMessage = R.string.error_load_collection_points
                     )
                 }
             }
@@ -115,7 +116,7 @@ class CollectionPointViewModel(
                         isLoading = false,
                         collectionPoint = point,
                         errorMessage = if (point == null) {
-                            "Collection point not found."
+                            R.string.error_collection_point_not_found
                         } else {
                             null
                         }
@@ -127,7 +128,7 @@ class CollectionPointViewModel(
                 _detailsUiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = "Unable to load collection point details."
+                        errorMessage = R.string.error_load_collection_details
                     )
                 }
             }

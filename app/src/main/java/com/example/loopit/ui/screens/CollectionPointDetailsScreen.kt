@@ -1,5 +1,9 @@
 package com.example.loopit.ui.screens
 
+import androidx.compose.ui.semantics.contentDescription
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,23 +36,118 @@ import com.example.loopit.R
 private val DetailsPrimary = Color(0xFF504DCC)
 
 @Composable
-fun CollectionPointDetailsScreen(
+fun CollectionPointDetailsRoute(
     collectionPointId: Int,
-
-    // Receive the previously selected device type
     selectedDeviceType: String? = null,
-
     viewModel: CollectionPointViewModel,
     onBackClick: () -> Unit,
     onRecycleClick: (Int, Int) -> Unit,
     onDirectionsClick: (Double, Double) -> Unit
-){
-    val uiState by viewModel.detailsUiState
-        .collectAsStateWithLifecycle()
+) {
+    val uiState by viewModel.detailsUiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var showDeviceDialog by remember(collectionPointId) {
+        mutableStateOf(false)
+    }
+
+    var showUnsupportedDeviceDialog by remember(collectionPointId) {
+        mutableStateOf(false)
+    }
 
     LaunchedEffect(collectionPointId) {
         viewModel.loadCollectionPointDetails(collectionPointId)
     }
+
+    val point = uiState.collectionPoint
+
+    CollectionPointDetailsScreen(
+        isLoading = uiState.isLoading ||
+            (point != null && point.id != collectionPointId),
+        errorMessage = uiState.errorMessage?.let { stringResource(it) },
+        point = point,
+        selectedDeviceType = selectedDeviceType,
+        showDeviceDialog = showDeviceDialog,
+        showUnsupportedDeviceDialog = showUnsupportedDeviceDialog,
+        onBackClick = onBackClick,
+        onRetry = {
+            viewModel.loadCollectionPointDetails(collectionPointId)
+        },
+        onRecycleRequest = {
+            if (point != null && point.id == collectionPointId) {
+                if (selectedDeviceType.isNullOrBlank()) {
+                    showDeviceDialog = true
+                } else {
+                    val matchedDevice = point.acceptedDevices.find {
+                        it.name.equals(selectedDeviceType, ignoreCase = true)
+                    }
+
+                    if (matchedDevice != null) {
+                        onRecycleClick(point.id, matchedDevice.id)
+                    } else {
+                        showUnsupportedDeviceDialog = true
+                    }
+                }
+            }
+        },
+        onDeviceSelected = { deviceId ->
+            showDeviceDialog = false
+
+            if (point != null && point.id == collectionPointId) {
+                onRecycleClick(point.id, deviceId)
+            }
+        },
+        onDismissDeviceDialog = {
+            showDeviceDialog = false
+        },
+        onDismissUnsupportedDialog = {
+            showUnsupportedDeviceDialog = false
+        },
+        onDirectionsRequest = {
+            if (point != null && point.id == collectionPointId) {
+                val uri = Uri.parse(
+                    "https://www.google.com/maps/dir/?api=1" +
+                        "&destination=${point.latitude},${point.longitude}"
+                )
+
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage("com.google.android.apps.maps")
+                }
+
+                try {
+                    context.startActivity(intent)
+                } catch (e: ActivityNotFoundException) {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (e: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            R.string.collection_details_no_maps_app,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun CollectionPointDetailsScreen(
+    isLoading: Boolean,
+    errorMessage: String?,
+    point: CollectionPointWithDistance?,
+    selectedDeviceType: String?,
+    showDeviceDialog: Boolean,
+    showUnsupportedDeviceDialog: Boolean,
+    onBackClick: () -> Unit,
+    onRetry: () -> Unit,
+    onRecycleRequest: () -> Unit,
+    onDeviceSelected: (Int) -> Unit,
+    onDismissDeviceDialog: () -> Unit,
+    onDismissUnsupportedDialog: () -> Unit,
+    onDirectionsRequest: () -> Unit
+) {
 
     Scaffold { innerPadding ->
 
@@ -62,9 +161,7 @@ fun CollectionPointDetailsScreen(
             CollectionDetailsHeader(onBackClick)
 
             when {
-                uiState.isLoading ||
-                        (uiState.collectionPoint != null &&
-                                uiState.collectionPoint?.id != collectionPointId) -> {
+                isLoading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -75,24 +172,20 @@ fun CollectionPointDetailsScreen(
                     }
                 }
 
-                uiState.errorMessage != null -> {
+                errorMessage != null -> {
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = uiState.errorMessage.orEmpty(),
+                            text = errorMessage.orEmpty(),
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center
                         )
 
                         TextButton(
-                            onClick = {
-                                viewModel.loadCollectionPointDetails(
-                                    collectionPointId
-                                )
-                            }
+                            onClick = onRetry
                         ) {
                             Text(stringResource(R.string.collection_map_retry))
                         }
@@ -100,8 +193,6 @@ fun CollectionPointDetailsScreen(
                 }
 
                 else -> {
-                    val point = uiState.collectionPoint
-
                     if (point != null) {
                         CollectionDetailsContent(
                             point = point,
@@ -109,8 +200,13 @@ fun CollectionPointDetailsScreen(
                             // Pass the selected device to the details content
                             selectedDeviceType = selectedDeviceType,
 
-                            onRecycleClick = onRecycleClick,
-                            onDirectionsClick = onDirectionsClick
+                            showDeviceDialog = showDeviceDialog,
+                            showUnsupportedDeviceDialog = showUnsupportedDeviceDialog,
+                            onRecycleRequest = onRecycleRequest,
+                            onDeviceSelected = onDeviceSelected,
+                            onDismissDeviceDialog = onDismissDeviceDialog,
+                            onDismissUnsupportedDialog = onDismissUnsupportedDialog,
+                            onDirectionsRequest = onDirectionsRequest
                         )
                     } else {
                         Text(stringResource(R.string.collection_details_not_found))
@@ -134,8 +230,12 @@ private fun CollectionDetailsHeader(
             onClick = onBackClick,
             modifier = Modifier.align(Alignment.CenterStart)
         ) {
-            Text(
+            val mapAccessibilityLabel = stringResource(R.string.qn_back)
+                Text(
                 text = "←",
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = mapAccessibilityLabel
+                    },
                 fontSize = 26.sp,
                 color = DetailsPrimary
             )
@@ -156,22 +256,15 @@ private fun CollectionDetailsHeader(
 @Composable
 private fun CollectionDetailsContent(
     point: CollectionPointWithDistance,
-
-    // Use the previously selected device when recycling
     selectedDeviceType: String? = null,
-
-    onRecycleClick: (Int, Int) -> Unit,
-    onDirectionsClick: (Double, Double) -> Unit
+    showDeviceDialog: Boolean = false,
+    showUnsupportedDeviceDialog: Boolean = false,
+    onRecycleRequest: () -> Unit,
+    onDeviceSelected: (Int) -> Unit,
+    onDismissDeviceDialog: () -> Unit,
+    onDismissUnsupportedDialog: () -> Unit,
+    onDirectionsRequest: () -> Unit
 ) {
-    val context = LocalContext.current
-    var showDeviceDialog by remember(point.id) {
-        mutableStateOf(false)
-    }
-    // Control the unsupported device warning dialog
-    var showUnsupportedDeviceDialog by remember(point.id) {
-        mutableStateOf(false)
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -256,33 +349,7 @@ private fun CollectionDetailsContent(
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = {
-
-                // Show device selection if no device was previously selected
-                if (selectedDeviceType.isNullOrBlank()) {
-                    showDeviceDialog = true
-                } else {
-
-                    // Check if the collection point accepts the selected device
-                    val matchedDevice = point.acceptedDevices.find { device ->
-                        device.name.equals(
-                            selectedDeviceType,
-                            ignoreCase = true
-                        )
-                    }
-
-                    if (matchedDevice != null) {
-
-                        // Continue with the previously selected device
-                        onRecycleClick(point.id, matchedDevice.id)
-
-                    } else {
-
-                        // Show a warning if the device is not accepted
-                        showUnsupportedDeviceDialog = true
-                    }
-                }
-            },
+            onClick = onRecycleRequest,
             enabled = point.acceptedDevices.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -302,35 +369,8 @@ private fun CollectionDetailsContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedButton(onClick = {
-            // Create directions using the collection point coordinates
-            val uri = Uri.parse(
-                "https://www.google.com/maps/dir/?api=1" +
-                        "&destination=${point.latitude},${point.longitude}"
-            )
-
-            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                setPackage("com.google.android.apps.maps")
-            }
-
-            try {
-                // Open the Google Maps application
-                context.startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
-                // Open directions in the browser if Google Maps is unavailable
-                try {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, uri)
-                    )
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(
-                        context,
-                        R.string.collection_details_no_maps_app,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        },
+        OutlinedButton(
+            onClick = onDirectionsRequest,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -354,9 +394,7 @@ private fun CollectionDetailsContent(
 // by the current collection point
     if (showUnsupportedDeviceDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showUnsupportedDeviceDialog = false
-            },
+            onDismissRequest = onDismissUnsupportedDialog,
             title = {
                 Text(stringResource(R.string.collection_details_device_not_accepted))            },
             text = {
@@ -369,9 +407,7 @@ private fun CollectionDetailsContent(
             },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        showUnsupportedDeviceDialog = false
-                    }
+                    onClick = onDismissUnsupportedDialog
                 ) {
                     Text(
                         text = stringResource(R.string.collection_details_ok),
@@ -383,22 +419,14 @@ private fun CollectionDetailsContent(
     }
     if (showDeviceDialog) {
         AlertDialog(
-            onDismissRequest = {
-                showDeviceDialog = false
-            },
+            onDismissRequest = onDismissDeviceDialog,
             title = {
                 Text(stringResource(R.string.collection_details_select_device))            },
             text = {
                 Column {
                     point.acceptedDevices.forEach { device ->
                         TextButton(
-                            onClick = {
-                                showDeviceDialog = false
-                                onRecycleClick(
-                                    point.id,
-                                    device.id
-                                )
-                            },
+                            onClick = { onDeviceSelected(device.id) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -412,9 +440,7 @@ private fun CollectionDetailsContent(
             confirmButton = {},
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        showDeviceDialog = false
-                    }
+                    onClick = onDismissDeviceDialog
                 ) {
                     Text(stringResource(R.string.collection_details_cancel))                }
             }
@@ -484,8 +510,11 @@ private fun CollectionPointDetailsPreview() {
                             )
                         )
                     ),
-                    onRecycleClick = { _, _ -> },
-                    onDirectionsClick = { _, _ -> }
+                    onRecycleRequest = {},
+                    onDeviceSelected = {},
+                    onDismissDeviceDialog = {},
+                    onDismissUnsupportedDialog = {},
+                    onDirectionsRequest = {}
                 )
             }
         }

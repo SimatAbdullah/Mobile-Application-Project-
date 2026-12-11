@@ -7,5 +7,5 @@ import com.example.loopit.domain.model.RewardsData
 data class RewardsUiState(
     val isLoading: Boolean = false,
     val rewardsData: RewardsData = RewardsData(),
-    val errorMessage: String? = null
+    @androidx.annotation.StringRes val errorMessage: Int? = null
 )

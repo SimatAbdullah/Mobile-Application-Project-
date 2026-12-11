@@ -208,7 +208,7 @@ fun RewardsScreen(
 
             if (error != null) {
                 Text(
-                    text = error,
+                    text = stringResource(error),
                     color = TextMuted,
                     fontSize = 13.sp
                 )

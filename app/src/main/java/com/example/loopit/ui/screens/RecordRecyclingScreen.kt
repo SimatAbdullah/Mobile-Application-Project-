@@ -104,6 +104,22 @@ fun RecordRecyclingRoute(
         )
     }
 
+    var isConfirmed by rememberSaveable(activeDeviceName) {
+        mutableStateOf(false)
+    }
+
+    var showError by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var deviceMenuExpanded by remember {
+        mutableStateOf(false)
+    }
+
+    var showDeviceError by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     val selectedId = acceptedDeviceIds[activeDeviceName]
 
     LaunchedEffect(userId, collectionPointId, selectedId) {
@@ -147,17 +163,43 @@ fun RecordRecyclingRoute(
                 mapErrorCodeToString(it)
             },
             deviceOptions = acceptedDeviceIds.keys.toList(),
-            selectedDevice = activeDeviceName.ifBlank { null }
+            selectedDevice = activeDeviceName.ifBlank { null },
+            isConfirmed = isConfirmed,
+            showValidationError = showError,
+            showDeviceError = showDeviceError
         ),
+        deviceMenuExpanded = deviceMenuExpanded,
+        onDeviceMenuExpandedChange = {
+            deviceMenuExpanded = it
+        },
+        onConfirmationChange = { checked ->
+            isConfirmed = checked
+            if (checked) {
+                showError = false
+            }
+        },
         onDeviceSelected = { chosen ->
+            isConfirmed = false
+            showDeviceError = false
+            deviceMenuExpanded = false
+
             if (!vmState.isSaving && acceptedDeviceIds.containsKey(chosen)) {
                 activeDeviceName = chosen
             }
         },
         onBackClick = onBackClick,
-        onConfirmRecyclingClick = { chosenDevice, _, _ ->
-            val chosenId = acceptedDeviceIds[chosenDevice]
-            if (canSave && chosenId == selectedId) {
+        onConfirmRecyclingClick = {
+            showDeviceError = activeDeviceName.isBlank()
+            showError = !isConfirmed
+
+            val chosenId = acceptedDeviceIds[activeDeviceName]
+
+            if (
+                activeDeviceName.isNotBlank() &&
+                isConfirmed &&
+                canSave &&
+                chosenId == selectedId
+            ) {
                 recyclingViewModel.saveRecycling(
                     userId = userId,
                     collectionPointId = collectionPointId,
@@ -188,31 +230,17 @@ fun RecordRecyclingScreen(
     uiState: RecordRecyclingUiState = RecordRecyclingUiState(),
     onDeviceSelected: (String) -> Unit = {},
     onBackClick: () -> Unit = {},
-    onConfirmRecyclingClick: (
-        deviceName: String,
-        collectionPoint: String,
-        points: Int
-    ) -> Unit = { _, _, _ -> }
+    deviceMenuExpanded: Boolean = false,
+    onDeviceMenuExpandedChange: (Boolean) -> Unit = {},
+    onConfirmationChange: (Boolean) -> Unit = {},
+    onConfirmRecyclingClick: () -> Unit = {}
 ) {
     BackHandler(enabled = uiState.isSaving) { }
 
-    var isConfirmed by rememberSaveable(uiState.isConfirmed, uiState.selectedDevice) {
-        mutableStateOf(uiState.isConfirmed)
-    }
-
-    var showError by rememberSaveable(uiState.showValidationError) {
-        mutableStateOf(uiState.showValidationError)
-    }
-
-    var deviceMenuExpanded by remember {
-        mutableStateOf(false)
-    }
-
+    val isConfirmed = uiState.isConfirmed
+    val showError = uiState.showValidationError
     val selectedDevice = uiState.selectedDevice
-
-    var showDeviceError by rememberSaveable(uiState.showDeviceError) {
-        mutableStateOf(uiState.showDeviceError)
-    }
+    val showDeviceError = uiState.showDeviceError
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -328,7 +356,7 @@ fun RecordRecyclingScreen(
                                     }
                                 ),
                                 modifier = Modifier.clickable(enabled = !uiState.isSaving && uiState.deviceOptions.isNotEmpty()) {
-                                    deviceMenuExpanded = true
+                                    onDeviceMenuExpandedChange(true)
                                 }
                             ) {
                                 Row(
@@ -355,17 +383,12 @@ fun RecordRecyclingScreen(
 
                             DropdownMenu(
                                 expanded = deviceMenuExpanded,
-                                onDismissRequest = { deviceMenuExpanded = false }
+                                onDismissRequest = { onDeviceMenuExpandedChange(false) }
                             ) {
                                 uiState.deviceOptions.forEach { option ->
                                     DropdownMenuItem(
                                         text = { Text(text = option) },
-                                        onClick = {
-                                            isConfirmed = false
-                                            showDeviceError = false
-                                            deviceMenuExpanded = false
-                                            onDeviceSelected(option)
-                                        }
+                                        onClick = { onDeviceSelected(option) }
                                     )
                                 }
                             }
@@ -428,10 +451,7 @@ fun RecordRecyclingScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = !uiState.isSaving) {
-                            isConfirmed = !isConfirmed
-                            if (isConfirmed) {
-                                showError = false
-                            }
+                            onConfirmationChange(!isConfirmed)
                         }
                 ) {
                     Row(
@@ -441,12 +461,7 @@ fun RecordRecyclingScreen(
                         Checkbox(
                             checked = isConfirmed,
                             enabled = !uiState.isSaving,
-                            onCheckedChange = { checked ->
-                                isConfirmed = checked
-                                if (checked) {
-                                    showError = false
-                                }
-                            },
+                            onCheckedChange = onConfirmationChange,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = RecordRecyclingPalette.PrimaryPurple,
                                 uncheckedColor = if (showError) {
@@ -480,24 +495,7 @@ fun RecordRecyclingScreen(
             val chosenDeviceForAction = selectedDevice ?: uiState.deviceName.takeIf { it.isNotBlank() }
 
             Button(
-                onClick = {
-                    showDeviceError = chosenDeviceForAction.isNullOrBlank()
-                    showError = !isConfirmed
-
-                    if (
-                        !chosenDeviceForAction.isNullOrBlank() &&
-                        isConfirmed &&
-                        uiState.isDeviceAccepted &&
-                        !uiState.isLoading &&
-                        !uiState.isSaving
-                    ) {
-                        onConfirmRecyclingClick(
-                            chosenDeviceForAction,
-                            uiState.collectionPoint,
-                            uiState.estimatedPoints
-                        )
-                    }
-                },
+                onClick = onConfirmRecyclingClick,
                 enabled = !uiState.isSaving && !uiState.isLoading && uiState.isDeviceAccepted && chosenDeviceForAction in uiState.deviceOptions,
                 shape = CircleShape,
                 contentPadding = PaddingValues(vertical = 14.dp),

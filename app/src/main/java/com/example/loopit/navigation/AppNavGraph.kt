@@ -7,15 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collect
-import com.example.loopit.data.local.LoopitDatabase
+import com.example.loopit.ui.viewmodel.AppFlowViewModel
 import com.example.loopit.ui.notifications.LoopitNotificationSender
 import com.example.loopit.ui.notifications.RecyclingReminderScheduler
 import com.example.loopit.ui.notifications.RecyclingSession
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -28,15 +26,15 @@ import com.example.loopit.ui.screens.RecyclingConfirmationRoute
 import com.example.loopit.ui.screens.RecyclingHistoryRoute
 import com.example.loopit.ui.viewmodel.RecyclingViewModel
 import com.example.loopit.ui.viewmodel.RecyclingViewModelFactory
-import com.example.loopit.ui.screens.AccountSettingsScreen
-import com.example.loopit.ui.screens.CollectionMapScreen
-import com.example.loopit.ui.screens.CollectionPointDetailsScreen
+import com.example.loopit.ui.screens.AccountSettingsRoute
+import com.example.loopit.ui.screens.CollectionMapRoute
+import com.example.loopit.ui.screens.CollectionPointDetailsRoute
 import com.example.loopit.ui.screens.CreateAccountRoute
 import com.example.loopit.ui.screens.DisposalGuidanceRoute
 import com.example.loopit.ui.screens.EditProfileRoute
 import com.example.loopit.ui.screens.ForgotPasswordRoute
 import com.example.loopit.ui.screens.HomeRoute
-import com.example.loopit.ui.screens.IdentifyDeviceScreen
+import com.example.loopit.ui.screens.IdentifyDeviceRoute
 import com.example.loopit.ui.screens.LoginRoute
 import com.example.loopit.ui.screens.NotificationsRoute
 import com.example.loopit.ui.screens.PreDisposalChecklistRoute
@@ -53,7 +51,13 @@ fun AppNavGraph() {
 
     val navController = rememberNavController()
     val context = LocalContext.current
-    val db = remember(context) { LoopitDatabase.getDatabase(context.applicationContext) }
+    val resource_auth_reset_unavailable = stringResource(R.string.auth_reset_unavailable)
+    val resource_nav_recycling_details_error = stringResource(R.string.nav_recycling_details_error)
+    val resource_nav_demo_directions_unavailable = stringResource(R.string.nav_demo_directions_unavailable)
+    val resource_nav_invalid_collection_point = stringResource(R.string.nav_invalid_collection_point)
+    val resource_qn_recycling_invalid_selection = stringResource(R.string.qn_recycling_invalid_selection)
+    val resource_qn_history_details_unavailable = stringResource(R.string.qn_history_details_unavailable)
+    val appFlowViewModel: AppFlowViewModel = viewModel()
 
 
 
@@ -66,27 +70,7 @@ fun AppNavGraph() {
     // Detect actual newly inserted Room collection points. Do not notify for seed/demo points.
     LaunchedEffect(currentUserId) {
         val uid = currentUserId ?: return@LaunchedEffect
-        val user = withContext(Dispatchers.IO) { db.userDao().getById(uid) }
-        RecyclingReminderScheduler.sync(context, uid, user?.remindersEnabled == true)
-        val prefs = context.getSharedPreferences("loopit_point_updates", android.content.Context.MODE_PRIVATE)
-        val key = "last_seen_point_$uid"
-        db.collectionPointDao().observeAll().collect { points ->
-            val newest = points.maxOfOrNull { it.id } ?: 0
-            if (!prefs.contains(key)) {
-                prefs.edit().putInt(key, newest).apply() // Initial seed is not a new event.
-            } else {
-                val previous = prefs.getInt(key, 0)
-                if (newest > previous) {
-                    val enabled = withContext(Dispatchers.IO) {
-                        db.userDao().getById(uid)?.newpointsNotifEnabled == true
-                    }
-                    if (enabled) points.filter { it.id > previous }.forEach {
-                        LoopitNotificationSender.newCollectionPoint(context, it.name, it.id)
-                    }
-                    prefs.edit().putInt(key, newest).apply()
-                }
-            }
-        }
+        appFlowViewModel.observeCollectionPointUpdates(uid)
     }
 
 
@@ -268,7 +252,7 @@ fun AppNavGraph() {
                 },
                 onSendResetLink = { _ ->
                     pending(
-                        context.getString(R.string.auth_reset_unavailable)
+                        resource_auth_reset_unavailable
                     )
                 }
             )
@@ -374,7 +358,7 @@ fun AppNavGraph() {
 
         // 8. Identify Device - Qunoot
         composable(Routes.IDENTIFY_DEVICE) {
-            IdentifyDeviceScreen(
+            IdentifyDeviceRoute(
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -403,7 +387,7 @@ fun AppNavGraph() {
 
         // 10. Account Settings - Qunoot
         composable(Routes.ACCOUNT_SETTINGS) {
-            AccountSettingsScreen(
+            AccountSettingsRoute(
                 onBackClick = {
                     navController.popBackStack()
                 },
@@ -424,7 +408,7 @@ fun AppNavGraph() {
 
         // 11. Collection Points Map - Salam
         composable(Routes.COLLECTION_POINTS) {
-            CollectionMapScreen(
+            CollectionMapRoute(
                 viewModel = collectionViewModel,
                 onPointClick = { pointId ->
                     navController.navigate(
@@ -461,7 +445,7 @@ fun AppNavGraph() {
                 ?.toIntOrNull()
 
             if (pointId != null) {
-                CollectionPointDetailsScreen(
+                CollectionPointDetailsRoute(
                     collectionPointId = pointId,
 
                     // Pass the previously selected device to the details screen
@@ -506,18 +490,18 @@ fun AppNavGraph() {
                         } else {
 
                             // Prevent navigation if the selected data is invalid
-                            pending("Unable to retrieve recycling details.")
+                            pending(resource_nav_recycling_details_error)
                         }
                     },
                     onDirectionsClick = { _, _ ->
                         pending(
-                            "Directions are unavailable for demo locations"
+                            resource_nav_demo_directions_unavailable
                         )
                     }
                 )
             } else {
                 androidx.compose.material3.Text(
-                    text = "Invalid collection point"
+                    text = resource_nav_invalid_collection_point
                 )
             }
         }
@@ -598,11 +582,8 @@ fun AppNavGraph() {
             LaunchedEffect(pointId) {
                 if (pointId != null && recyclingDeviceIds.isEmpty()) {
                     try {
-                        recyclingDeviceIds = withContext(Dispatchers.IO) {
-                            db.collectionPointDeviceDao()
-                                .getDevicesByCollectionPoint(pointId)
-                                .associate { it.name to it.id }
-                        }
+                        recyclingDeviceIds =
+                            appFlowViewModel.getAcceptedDeviceIds(pointId)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -616,7 +597,7 @@ fun AppNavGraph() {
                     onClick = { navController.popBackStack() }
                 ) {
                     androidx.compose.material3.Text(
-                        context.getString(R.string.qn_recycling_invalid_selection)
+                        resource_qn_recycling_invalid_selection
                     )
                 }
             } else {
@@ -732,7 +713,7 @@ fun AppNavGraph() {
                 recyclingViewModel = historyViewModel,
                 onBackClick = { navController.popBackStack() },
                 onItemClick = {
-                    pending(context.getString(R.string.qn_history_details_unavailable))
+                    pending(resource_qn_history_details_unavailable)
                 }
             )
         }

@@ -8,7 +8,7 @@ data class CollectionMapUiState(
     val collectionPoints: List<CollectionPointWithDistance> = emptyList(),
     val searchQuery: String = "",
     val userLocation: UserCoordinates? = null,
-    val errorMessage: String? = null,
+    @androidx.annotation.StringRes val errorMessage: Int? = null,
     val selectedDevice: String? = null
 ) {
     // Get available device types from collection points
@@ -49,5 +49,5 @@ data class CollectionMapUiState(
 data class CollectionPointDetailsUiState(
     val isLoading: Boolean = true,
     val collectionPoint: CollectionPointWithDistance? = null,
-    val errorMessage: String? = null
+    @androidx.annotation.StringRes val errorMessage: Int? = null
 )
