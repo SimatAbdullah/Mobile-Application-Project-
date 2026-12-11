@@ -1,4 +1,4 @@
-AI use log.id
+﻿AI use log.id
 
 # AI Use Log
 
@@ -37,8 +37,6 @@ AI use log.id
 |Milestone 3B, Wk 13|ChatGPT|CreateAccountScreen.kt|Assisted with sign-up UI and input fields; the team reviewed the UI and navigation.|
 |Milestone 3B, Wk 13|ChatGPT|ForgotPasswordScreen.kt|Assisted with recovery UI and reset callbacks; the team reviewed reset behavior.|
 |Milestone 3B, Wk 13|ChatGPT|AppNavGraph.kt, Routes.kt|Assisted with route and navigation structure; the team reviewed destinations and checked build.|
-
-
 | Final Submission, Wk 15 | ChatGPT | Symat Abdullah – Navigation, UI screens, ViewModels, string resources, and documentation. | Reviewing project content against requirements, assisting with code and terminal commands, and technical research. Manual review, build, Lint, and functional testing. |
 | Final Submission, Wk 15 | ChatGPT | Qunoot Alshomali – Identify Device, Notifications, Account Settings, related ViewModels, and string resources. | Helped with selected Kotlin code changes, fixing errors, and improving notifications and accessibility. Reviewed and adjusted the suggestions, tested the features on the Android emulator, and verified successful builds. |
 | Final Submission, Wk 15 | Gemini | Dalia Aldosari – DisposalGuidanceScreen.kt, PreDisposalChecklistScreen.kt, EditProfileScreen.kt, and related ViewModels | Reviewing screen implementation, understanding Jetpack Compose and ViewModel integration, and checking consistency with project requirements. Manual code review, Android Studio build, and functional testing of the three screens. |
