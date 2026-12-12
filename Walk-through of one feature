@@ -1,3 +1,12 @@
+# Loopit - Feature Walk-through: Record Recycling
+
 | Step | Layer | What happens |
 |---|---|---|
-| 1 | UI | The user taps ... |
+| 1 | UI | The user selects an accepted device at a collection point through RecordRecyclingScreen and confirms the recycling operation. |
+| 2 | UI / ViewModel | RecyclingViewModel handles the confirmation event, manages the saving state, and prevents repeated submissions. |
+| 3 | Domain | RecyclingRepository defines the recycling operation and provides a contract for accessing recycling data. |
+| 4 | Data | RecyclingRepositoryImpl validates the selected user, device, and collection point. |
+| 5 | Data | RecyclingCompletionService saves the recycling record using a Room transaction, calculates earned points, and processes eligible badges. |
+| 6 | UI / ViewModel | RecyclingViewModel receives the operation result and updates the UI state. |
+| 7 | UI | The application navigates to RecyclingConfirmationScreen and displays the recycling confirmation and earned points. |
+| 8 | UI | The saved recycling record is reflected in Recycling History, Your Impact, and Rewards when the corresponding data is loaded. |

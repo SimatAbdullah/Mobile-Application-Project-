@@ -4,38 +4,38 @@ Loopit is an Android mobile application designed to help users dispose of electr
 
 ## Main Features
 
-- User registration, login, and profile management.
-- Device identification using the camera, gallery, or manual selection.
-- AI-assisted device identification with user confirmation.
-- Safe disposal guidance and pre-disposal checklists.
-- Interactive collection map with search and device filters.
-- Collection point details and accepted device information.
-- Recycling registration and recycling history.
-- Personal statistics and environmental impact tracking.
-- Rewards, points, badges, and challenges.
-- Notifications and notification preferences.
-- Persistent and account-specific data storage.
+* User registration, login, and profile management.
+* Device identification using the camera, gallery, or manual selection.
+* AI-assisted device identification with user confirmation.
+* Safe disposal guidance and pre-disposal checklists.
+* Interactive collection map with search and device filters.
+* Collection point details and accepted device information.
+* Recycling registration and recycling history.
+* Personal statistics and environmental impact tracking.
+* Rewards, points, badges, and challenges.
+* Notifications and notification preferences.
+* Persistent and account-specific data storage.
 
 ## Technologies Used
 
-- Kotlin
-- Jetpack Compose
-- Material 3
-- Room Database (SQLite)
-- ViewModel and StateFlow
-- Navigation Compose
-- Kotlin Coroutines
-- WorkManager
-- Android Studio
-- Git and GitHub
+* Kotlin
+* Jetpack Compose
+* Material 3
+* Room Database (SQLite)
+* ViewModel and StateFlow
+* Navigation Compose
+* Kotlin Coroutines
+* WorkManager
+* Android Studio
+* Git and GitHub
 
 ## Application Architecture
 
 The application uses a layered architecture with unidirectional data flow.
 
-- UI Layer: Compose screens and ViewModels.
-- Domain Layer: Application models and repository contracts.
-- Data Layer: Repository implementations, Room entities, and DAOs.
+* UI Layer: Compose screens and ViewModels.
+* Domain Layer: Application models and repository contracts.
+* Data Layer: Repository implementations, Room entities, and DAOs.
 
 The application uses a single Activity with Navigation Compose to manage screen navigation.
 
@@ -64,23 +64,27 @@ Testing covered authentication, navigation, database operations, recycling recor
 
 ## Current Limitations
 
-- Collection point information includes demonstration data.
-- AI-assisted device identification requires user confirmation.
-- Account data is stored locally using Room.
-- Physical-device camera testing and TalkBack testing have not been completed.
-- Scheduled weekly reminders and new collection point notifications have not been fully verified.
+* Collection point information includes demonstration data.
+* AI-assisted device identification requires user confirmation.
+* Account data is stored locally using Room.
+* Physical-device camera testing and TalkBack testing have not been completed.
+* Scheduled weekly reminders and new collection point notifications have not been fully verified.
+* Live password recovery and password change services are not supported.
+* Individual recycling records do not have a separate detailed view.
+* The Other Devices category is available, but none of the current demonstration collection points accepts it.
 
 ## Design and Documentation
 
-- [Original Design Prototype](https://visual-clone-crate.lovable.app)
-- [Architecture Documentation](docs/architecture.md)
-- [Architecture Diagram](docs/architecture.png)
-- [Navigation Map](docs/navigation-map.png)
-- [Style Guide](docs/Style%20Guide.md)
-- [Jetpack Components](docs/jetpack-components.md)
-- [Database Documentation](docs/database/)
-- [Wireframes](docs/wireframes/)
-- [AI Use Log](docs/ai-use-log.md)
+* [Original Design Prototype](https://visual-clone-crate.lovable.app)
+* [Architecture Documentation](docs/architecture.md)
+* [Architecture Diagram](docs/architecture.png)
+* [Navigation Map](docs/navigation-map.png)
+* [Style Guide](docs/Style%20Guide.md)
+* [Jetpack Components](docs/jetpack-components.md)
+* [Database Documentation](docs/database/)
+* [Wireframes](docs/wireframes/)
+* [AI Use Log](docs/ai-use-log.md)
+* [Detailed System Architecture Diagram](docs/system-architecture.png)
 
 ## Academic Project
 
@@ -89,3 +93,4 @@ Course: CSC402 - Mobile Application Development
 Team 4
 
 Imam Abdulrahman bin Faisal University
+
